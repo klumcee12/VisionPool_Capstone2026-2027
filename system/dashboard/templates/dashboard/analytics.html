@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>System report · VisionPool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *{box-sizing:border-box}
+        body{margin:0;background:#f8fafc;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
+        .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:#fff;border-bottom:1px solid #e2e8f0}
+        .brand{font-size:17px;font-weight:700;color:#0284c7}
+        nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+        a,.button{color:#0369a1;text-decoration:none;font-size:13px;font-weight:600}
+        nav a{padding:8px 10px;border-radius:8px}
+        nav a:hover{background:#e0f2fe}
+        .signout{display:inline}
+        button{padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font:inherit;cursor:pointer}
+        main{max-width:1180px;margin:0 auto;padding:30px 24px}
+        h1{margin:0;font-size:25px}
+        .subtitle{margin:7px 0 24px;color:#64748b;font-size:14px}
+        .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+        .card,.chart-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 8px #0f172a08}
+        .card{padding:18px}
+        .label{font-size:12px;color:#64748b}
+        .value{margin-top:10px;font-size:27px;font-weight:700}
+        .charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:14px}
+        .chart-card{padding:18px}
+        h2{margin:0 0 16px;font-size:15px}
+        .chart-wrap{height:300px;position:relative}
+        .note{margin-top:16px;color:#64748b;font-size:12px}
+        @media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}}
+        @media(max-width:430px){main{padding:22px 14px}.cards{gap:9px}.card{padding:14px}.value{font-size:23px}}
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">VisionPool · System report</div>
+        <nav>
+            <a href="{% url 'dashboard' %}">Live dashboard</a>
+            <a href="{% url 'violation_log' %}">Violation log</a>
+            {% if is_pool_admin %}<a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
+            <span>{{ request.user.username }}</span>
+            <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+        </nav>
+    </header>
+    <main>
+        <h1>Overall incident report</h1>
+        <p class="subtitle">Summary of recorded pool safety detections across the system.</p>
+        <section class="cards" aria-label="Incident summary">
+            <div class="card"><div class="label">All recorded incidents</div><div class="value">{{ total_all }}</div></div>
+            <div class="card"><div class="label">Incidents today</div><div class="value">{{ total_today }}</div></div>
+            <div class="card"><div class="label">Cameras reporting</div><div class="value">{{ camera_count }}</div></div>
+            <div class="card"><div class="label">Average confidence</div><div class="value">{% if average_confidence != None %}{{ average_confidence }}%{% else %}—{% endif %}</div></div>
+        </section>
+        <section class="charts" aria-label="Incident charts">
+            <article class="chart-card">
+                <h2>Incidents by day · last 7 days</h2>
+                <div class="chart-wrap"><canvas id="dailyChart" aria-label="Bar chart showing recorded incidents per day for the last seven days"></canvas></div>
+            </article>
+            <article class="chart-card">
+                <h2>Incidents by violation type · all time</h2>
+                <div class="chart-wrap"><canvas id="typeChart" aria-label="Doughnut chart showing the share of incidents by type"></canvas></div>
+            </article>
+        </section>
+        <p class="note">Reports use all incidents currently stored in the system database. Daily totals use the configured local timezone.</p>
+    </main>
+    {{ daily_labels|json_script:"daily-labels" }}
+    {{ daily_values|json_script:"daily-values" }}
+    {{ type_labels|json_script:"type-labels" }}
+    {{ type_values|json_script:"type-values" }}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const dailyLabels = JSON.parse(document.getElementById('daily-labels').textContent);
+        const dailyValues = JSON.parse(document.getElementById('daily-values').textContent);
+        const typeLabels = JSON.parse(document.getElementById('type-labels').textContent);
+        const typeValues = JSON.parse(document.getElementById('type-values').textContent);
+        const colors = ['#0284c7','#38bdf8','#0ea5e9','#22c55e','#f59e0b','#8b5cf6','#ef4444'];
+
+        new Chart(document.getElementById('dailyChart'), {
+            type: 'bar',
+            data: {labels: dailyLabels, datasets: [{label: 'Incidents', data: dailyValues, backgroundColor: '#38bdf8', borderRadius: 6}]},
+            options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}, plugins: {legend: {display: false}}}
+        });
+        new Chart(document.getElementById('typeChart'), {
+            type: 'doughnut',
+            data: {labels: typeLabels, datasets: [{data: typeValues, backgroundColor: colors, borderWidth: 0}]},
+            options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {position: 'bottom'}}}
+        });
+    </script>
+</body>
+</html>

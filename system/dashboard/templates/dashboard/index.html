@@ -103,6 +103,7 @@
         .nav-section{padding:12px 8px 4px;font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:.06em}
         .nav-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--border-radius-md);cursor:pointer;font-size:13px;color:var(--color-text-secondary);transition:background .15s}
         .nav-item:hover{background:var(--color-background-secondary)}
+        a.nav-item{text-decoration:none}
         .nav-item.active{background:var(--color-background-info);color:var(--color-text-info)}
         .nav-item i{font-size:16px}
         .status-bar{margin-top:auto;padding:12px;border-top:0.5px solid var(--color-border-tertiary)}
@@ -112,6 +113,8 @@
         .topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--color-background-primary);border-bottom:0.5px solid var(--color-border-tertiary)}
         .page-title{font-size:15px;font-weight:500;color:var(--color-text-primary)}
         .topbar-right{display:flex;align-items:center;gap:10px}
+        .topbar-right form{margin:0}
+        .account-name{font-size:11px;color:var(--color-text-secondary)}
         .badge{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:500}
         .badge-live{background:#dcfce7;color:#15803d}
         .badge-alert{background:#fef9c3;color:#a16207}
@@ -167,12 +170,12 @@
         <div class="brand-sub">Compliance Monitor</div>
         </div>
         <div class="nav-section">Monitor</div>
-        <div class="nav-item active"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
-        <div class="nav-item"><i class="ti ti-video"></i>Live feeds</div>
+        <a class="nav-item active" href="{% url 'dashboard' %}"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
+        <a class="nav-item" href="{% url 'analytics' %}"><i class="ti ti-chart-bar"></i>System report</a>
         <div class="nav-item"><i class="ti ti-bell"></i>Alerts <span style="margin-left:auto;background:var(--color-background-danger);color:var(--color-text-danger);font-size:10px;padding:1px 6px;border-radius:10px" id="sideAlertCount">0</span></div>
         <div class="nav-section">Manage</div>
-        <div class="nav-item"><i class="ti ti-clipboard-list"></i>Violation log</div>
-        <div class="nav-item"><i class="ti ti-chart-bar"></i>Reports</div>
+        <a class="nav-item" href="{% url 'violation_log' %}"><i class="ti ti-clipboard-list"></i>Violation log</a>
+        {% if is_pool_admin %}<a class="nav-item" href="{% url 'manage_accounts' %}"><i class="ti ti-users"></i>Staff accounts</a>{% endif %}
         <div class="nav-item"><i class="ti ti-settings"></i>Settings</div>
         <div class="status-bar">
         <span class="status-dot" id="statusDot"></span>
@@ -186,6 +189,8 @@
         <div class="topbar-right">
             <span class="badge badge-live"><i class="ti ti-circle-filled" style="font-size:9px;margin-right:3px" aria-hidden="true"></i>Live</span>
             <span class="badge badge-alert" id="topAlertBadge">{{ total_today }} alert{{ total_today|pluralize }} today</span>
+            <span class="account-name">{{ request.user.username }} · {% if is_pool_admin %}Pool administrator{% else %}Pool staff{% endif %}</span>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="ctrl-btn" type="submit">Sign out</button></form>
             <button class="ctrl-btn" id="pauseBtn" onclick="togglePause()"><i class="ti ti-player-pause" id="pauseIcon"></i><span id="pauseLabel">Pause</span></button>
         </div>
         </div>

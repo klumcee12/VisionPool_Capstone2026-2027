@@ -16,6 +16,10 @@ class ViolationIncident(models.Model):
     screenshot_path = models.CharField(max_length=500, blank=True)
     camera_id       = models.CharField(max_length=50, default='CAM-01')
     notes           = models.TextField(blank=True)
+    cottage_number  = models.CharField(max_length=50, blank=True)
+    customer_name   = models.CharField(max_length=150, blank=True)
+    customer_phone  = models.CharField(max_length=30, blank=True)
+    customer_address = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ['-timestamp']

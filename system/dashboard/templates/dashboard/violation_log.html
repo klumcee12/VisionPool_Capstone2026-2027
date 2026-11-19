@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Violation log · VisionPool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *{box-sizing:border-box}
+        body{margin:0;background:#f8fafc;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
+        .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;background:#fff;border-bottom:1px solid #e2e8f0}
+        .brand{font-size:17px;font-weight:700;color:#0284c7}
+        nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        nav a{padding:8px 10px;border-radius:8px;color:#475569;text-decoration:none;font-size:13px;font-weight:600}
+        nav a:hover,nav a.active{background:#e0f2fe;color:#0369a1}
+        .user{color:#64748b;font-size:13px;padding:0 6px}
+        button,.button{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;padding:8px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+        button:hover,.button:hover{background:#f1f5f9}
+        main{max-width:1440px;margin:0 auto;padding:30px 24px}
+        .heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:22px}
+        h1{margin:0;font-size:25px}
+        .subtitle{margin:7px 0 0;color:#64748b;font-size:14px}
+        .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+        .card,.log-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 8px #0f172a08}
+        .card{padding:16px 18px}
+        .label{font-size:12px;color:#64748b}
+        .value{margin-top:8px;font-size:25px;font-weight:700}
+        .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;border-bottom:1px solid #e2e8f0}
+        .filters input,.filters select{min-height:38px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:8px 10px;color:#0f172a;font:inherit;font-size:13px}
+        .filters input{width:min(360px,100%)}
+        .filters select{min-width:190px}
+        .filters .primary{border-color:#0284c7;background:#0284c7;color:#fff}
+        .filters .primary:hover{background:#0369a1}
+        .result-count{margin-left:auto;color:#64748b;font-size:12px}
+        .table-wrap{overflow-x:auto}
+        table{width:100%;border-collapse:collapse;min-width:1100px;text-align:left}
+        th{padding:12px 14px;background:#f8fafc;color:#64748b;font-size:11px;font-weight:700;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap}
+        td{padding:14px;border-top:1px solid #f1f5f9;font-size:13px;vertical-align:top}
+        tbody tr:hover{background:#fbfdff}
+        .primary-text{font-weight:600;color:#0f172a}
+        .muted{display:block;margin-top:4px;color:#64748b;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+        .type{display:inline-block;padding:5px 9px;border-radius:20px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600;white-space:nowrap}
+        .camera{font-family:Consolas,monospace;font-size:12px;color:#475569}
+        .confidence{font-weight:600;color:#334155}
+        .empty{text-align:center;padding:46px 16px;color:#64748b}
+        .empty strong{display:block;margin-bottom:6px;color:#334155;font-size:15px}
+        .note{padding:12px 16px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px}
+        .message{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#dcfce7;color:#166534;font-size:13px}
+        .message.error{background:#fee2e2;color:#991b1b}
+        details summary{color:#0369a1;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+        .edit-form{display:grid;gap:7px;min-width:220px;margin-top:8px}
+        .edit-form input{width:100%;min-height:32px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-size:12px}
+        .edit-form button{justify-self:start;padding:6px 9px;border-color:#0284c7;background:#0284c7;color:#fff;font-size:12px}
+        @media(max-width:680px){.topbar{align-items:flex-start;flex-direction:column;padding:14px}.user{padding:6px}.heading{flex-direction:column}main{padding:22px 14px}.cards{gap:9px}.card{padding:14px}.result-count{width:100%;margin-left:0}}
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">VisionPool · Compliance Monitor</div>
+        <nav aria-label="Main navigation">
+            <a href="{% url 'dashboard' %}">Live dashboard</a>
+            <a href="{% url 'violation_log' %}" class="active" aria-current="page">Violation log</a>
+            <a href="{% url 'analytics' %}">System report</a>
+            {% if is_pool_admin %}<a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
+            <span class="user">{{ request.user.username }}</span>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+        </nav>
+    </header>
+    <main>
+        <div class="heading">
+            <div>
+                <h1>Violation log</h1>
+                <p class="subtitle">Review recorded pool safety incidents and the customer or cottage information provided with each record.</p>
+            </div>
+        </div>
+        <section class="cards" aria-label="Violation log summary">
+            <article class="card"><div class="label">All recorded violations</div><div class="value">{{ total_count }}</div></article>
+            <article class="card"><div class="label">Recorded today</div><div class="value">{{ today_count }}</div></article>
+            <article class="card"><div class="label">Matching this view</div><div class="value">{{ incidents|length }}</div></article>
+        </section>
+        {% for message in messages %}
+            <p class="message{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
+        <section class="log-card" aria-label="Violation records">
+            <form class="filters" method="get">
+                <input type="search" name="q" value="{{ search }}" placeholder="Search name, cottage, phone, address or camera" aria-label="Search violation records">
+                <select name="type" aria-label="Filter by violation type">
+                    <option value="">All violation types</option>
+                    {% for value, label in violation_types %}
+                        <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button class="primary" type="submit">Apply filters</button>
+                {% if search or selected_type %}<a class="button" href="{% url 'violation_log' %}">Clear</a>{% endif %}
+                <span class="result-count">{{ incidents|length }} result{{ incidents|length|pluralize }}</span>
+            </form>
+            {% if incidents %}
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date &amp; time</th>
+                                <th>Violation</th>
+                                <th>Cottage no.</th>
+                                <th>Customer name</th>
+                                <th>Phone number</th>
+                                <th>Address</th>
+                                <th>Camera</th>
+                                <th>Confidence</th>
+                                <th>Update customer</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for incident in incidents %}
+                                <tr>
+                                    <td><span class="primary-text">{{ incident.timestamp|date:"M j, Y" }}</span><span class="muted">{{ incident.timestamp|date:"g:i:s A" }}</span></td>
+                                    <td><span class="type">{{ incident.get_violation_type_display }}</span></td>
+                                    <td>{% if incident.cottage_number %}<span class="primary-text">{{ incident.cottage_number }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
+                                    <td>{% if incident.customer_name %}<span class="primary-text">{{ incident.customer_name }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
+                                    <td>{% if incident.customer_phone %}<span class="primary-text">{{ incident.customer_phone }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
+                                    <td>{% if incident.customer_address %}<span class="muted">{{ incident.customer_address }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
+                                    <td><span class="camera">{{ incident.camera_id }}</span></td>
+                                    <td><span class="confidence">{{ incident.confidence|floatformat:0 }}%</span></td>
+                                    <td>
+                                        <details>
+                                            <summary>Edit details</summary>
+                                            <form class="edit-form" method="post" action="{% url 'update_violation_customer' incident.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+                                                {% csrf_token %}
+                                                <input type="text" name="cottage_number" value="{{ incident.cottage_number }}" maxlength="50" placeholder="Cottage number" aria-label="Cottage number">
+                                                <input type="text" name="customer_name" value="{{ incident.customer_name }}" maxlength="150" placeholder="Customer name" aria-label="Customer name">
+                                                <input type="tel" name="customer_phone" value="{{ incident.customer_phone }}" maxlength="30" placeholder="Phone number" aria-label="Phone number">
+                                                <input type="text" name="customer_address" value="{{ incident.customer_address }}" maxlength="255" placeholder="Address" aria-label="Address">
+                                                <button type="submit">Save details</button>
+                                            </form>
+                                        </details>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note">Customer details are only shown when they are supplied with an incident. Existing detections without customer data are marked “Not provided.”</p>
+            {% else %}
+                <div class="empty"><strong>No violations found</strong>{% if search or selected_type %}Try changing your search or filters.{% else %}Recorded safety incidents will appear here.{% endif %}</div>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

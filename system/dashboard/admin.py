@@ -4,9 +4,9 @@ from .models import ViolationIncident
 
 @admin.register(ViolationIncident)
 class ViolationIncidentAdmin(admin.ModelAdmin):
-    list_display  = ('violation_type', 'confidence_pct', 'timestamp', 'camera_id')
+    list_display  = ('violation_type', 'confidence_pct', 'timestamp', 'camera_id', 'cottage_number', 'customer_name')
     list_filter   = ('violation_type', 'camera_id')
-    search_fields = ('violation_type', 'notes')
+    search_fields = ('violation_type', 'notes', 'cottage_number', 'customer_name', 'customer_phone', 'customer_address')
     ordering      = ('-timestamp',)
     readonly_fields = ('timestamp',)
 
