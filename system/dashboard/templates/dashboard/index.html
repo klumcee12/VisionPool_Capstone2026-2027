@@ -128,6 +128,22 @@
         .feed-offline i{font-size:26px}
         .feed-label{position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;padding:2px 7px;border-radius:4px}
         .feed-fps{position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.6);color:#4ade80;font-size:11px;padding:2px 7px;border-radius:4px;font-family:var(--font-mono)}
+        .badge-demo{background:#fef3c7;color:#b45309}
+        /* Demo tiles keep the video's landscape shape; JS picks the column count that makes them biggest. */
+        .demo-grid{position:absolute;inset:0;display:none;gap:8px;padding:8px;align-content:center;justify-content:center;grid-template-columns:repeat(var(--demo-cols,1),var(--demo-tile-w,100%));grid-auto-rows:var(--demo-tile-h,auto);background:#0f172a}
+        .demo-grid.active{display:grid}
+        .demo-tile{position:relative;overflow:hidden;background:#020617;border-radius:6px;cursor:zoom-in}
+        .demo-tile img{display:block;width:100%;height:100%;object-fit:contain}
+        .demo-grid.focused .demo-tile{display:none}
+        .demo-grid.focused .demo-tile.focus{display:block;cursor:zoom-out}
+        .demo-tile-hint{position:absolute;right:8px;bottom:8px;padding:3px 7px;border-radius:4px;background:rgba(2,6,23,.7);color:#e2e8f0;font-size:10px;opacity:0;transition:opacity .15s;pointer-events:none}
+        .demo-tile:hover .demo-tile-hint{opacity:1}
+        .demo-tile .feed-fps{color:#fbbf24}
+        .demo-tile-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;padding:12px;text-align:center;color:var(--color-text-tertiary);font-size:12px;background:#020617}
+        .demo-tile-error i{font-size:22px}
+        .demo-tile.failed .demo-tile-error{display:flex}
+        .live-feed-tags{display:contents}
+        .video-feed.demo-mode .live-feed-tags{display:none}
         .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
         .stat-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 12px}
         .stat-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px}
@@ -149,6 +165,9 @@
         .alert-type{font-size:12px;font-weight:500;color:var(--color-text-primary)}
         .alert-time{font-size:11px;color:var(--color-text-tertiary);margin-top:2px}
         .alert-conf{font-size:11px;color:var(--color-text-secondary)}
+        .alert-links{font-size:11px;margin-top:3px}
+        .alert-links a{color:#0369a1;text-decoration:none;font-weight:600}
+        .alert-links a:hover{text-decoration:underline}
         .log-section{border-top:0.5px solid var(--color-border-tertiary);padding:10px 14px}
         .log-title{font-size:12px;font-weight:500;color:var(--color-text-secondary);margin-bottom:8px}
         .log-row{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
@@ -175,7 +194,7 @@
         <div class="nav-item"><i class="ti ti-bell"></i>Alerts <span style="margin-left:auto;background:var(--color-background-danger);color:var(--color-text-danger);font-size:10px;padding:1px 6px;border-radius:10px" id="sideAlertCount">0</span></div>
         <div class="nav-section">Manage</div>
         <a class="nav-item" href="{% url 'violation_log' %}"><i class="ti ti-clipboard-list"></i>Violation log</a>
-        {% if is_pool_admin %}<a class="nav-item" href="{% url 'manage_accounts' %}"><i class="ti ti-users"></i>Staff accounts</a>{% endif %}
+        {% if is_pool_admin %}<a class="nav-item" href="{% url 'false_alarms' %}"><i class="ti ti-alert-off"></i>False alarms</a><a class="nav-item" href="{% url 'manage_accounts' %}"><i class="ti ti-users"></i>Staff accounts</a>{% endif %}
         <div class="nav-item"><i class="ti ti-settings"></i>Settings</div>
         <div class="status-bar">
         <span class="status-dot" id="statusDot"></span>
@@ -187,7 +206,7 @@
         <div class="topbar">
         <div class="page-title">Live monitoring — Pool area A</div>
         <div class="topbar-right">
-            <span class="badge badge-live"><i class="ti ti-circle-filled" style="font-size:9px;margin-right:3px" aria-hidden="true"></i>Live</span>
+            <span class="badge badge-live" id="feedModeBadge"><i class="ti ti-circle-filled" style="font-size:9px;margin-right:3px" aria-hidden="true"></i><span id="feedModeText">Live</span></span>
             <span class="badge badge-alert" id="topAlertBadge">{{ total_today }} alert{{ total_today|pluralize }} today</span>
             <span class="account-name">{{ request.user.username }} · {% if is_pool_admin %}Pool administrator{% else %}Pool staff{% endif %}</span>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="ctrl-btn" type="submit">Sign out</button></form>
@@ -202,17 +221,32 @@
             <button class="ctrl-btn" onclick="forceViolation()"><i class="ti ti-alert-triangle"></i> Trigger violation</button>
             <div class="conf-label">Threshold <input type="range" min="50" max="95" value="70" id="confSlider" step="1" style="width:70px"> <span id="confVal">70%</span></div>
             </div>
-            <div class="video-feed">
-            <img id="liveFeed" src="{% url 'video_feed' %}" alt="Live camera feed" onerror="showFeedOffline()" onload="hideFeedOffline()">
+            <div class="video-feed" id="videoFeed">
+            <img id="liveFeed" alt="Live camera feed" data-src="{% url 'video_feed' %}">
+            {% if demo_videos %}
+            <div class="demo-grid" id="demoGrid">
+                {% for video in demo_videos %}
+                <div class="demo-tile">
+                <img data-src="{{ video.url }}" alt="Demo recording for {{ video.camera_id }}">
+                <div class="demo-tile-error"><i class="ti ti-video-off" aria-hidden="true"></i>Could not open {{ video.name }}.mp4 on the server.</div>
+                <div class="feed-label">{{ video.camera_id }} · Demo recording</div>
+                <div class="feed-fps">DEMO</div>
+                <div class="demo-tile-hint">Click to enlarge</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
             <canvas id="overlayCanvas"></canvas>
             <div class="feed-offline" id="feedOffline"><i class="ti ti-camera-off" aria-hidden="true"></i>Camera unavailable — check CAMERA_SOURCE</div>
-            <div class="feed-label">CAM-01 · Pool deck</div>
-            <div class="feed-fps" id="fpsLabel">LIVE</div>
+            <div class="live-feed-tags">
+                <div class="feed-label">CAM-01 · Pool deck</div>
+                <div class="feed-fps" id="fpsLabel">LIVE</div>
+            </div>
             </div>
             <div class="stats-row">
             <div class="stat-card"><div class="stat-label">Detections today</div><div class="stat-value" id="statTotal">{{ total_today }}</div></div>
             <div class="stat-card"><div class="stat-label">Active violations</div><div class="stat-value red" id="statActive">0</div></div>
-            <div class="stat-card"><div class="stat-label">Model confidence</div><div class="stat-value green" id="statConf">—</div></div>
+            <div class="stat-card"><div class="stat-label">Avg. confidence today</div><div class="stat-value green" id="statConf">{% if avg_conf_today != None %}{{ avg_conf_today }}%{% else %}—{% endif %}</div></div>
             </div>
         </div>
 
@@ -226,10 +260,10 @@
             </div>
             <div class="log-section">
             <div class="log-title">Session info</div>
-            <div class="log-row"><span class="log-label">Model</span><span class="log-val">YOLOv8n</span></div>
-            <div class="log-row"><span class="log-label">Backend</span><span class="log-val">Django 4.x</span></div>
-            <div class="log-row"><span class="log-label">Video lib</span><span class="log-val">OpenCV 4.x</span></div>
-            <div class="log-row"><span class="log-label">Classes</span><span class="log-val">5 rules</span></div>
+            <div class="log-row"><span class="log-label">Model</span><span class="log-val">{{ session_info.model_file }}</span></div>
+            <div class="log-row"><span class="log-label">Backend</span><span class="log-val">Django {{ session_info.django_version }}</span></div>
+            <div class="log-row"><span class="log-label">Video lib</span><span class="log-val">OpenCV {{ session_info.opencv_version }}</span></div>
+            <div class="log-row"><span class="log-label">Classes</span><span class="log-val">{{ session_info.class_count }} rules</span></div>
             <div class="log-row"><span class="log-label">Uptime</span><span class="log-val" id="uptime">00:00</span></div>
             </div>
         </div>
@@ -259,11 +293,12 @@
         });
 
         const VIOLATIONS = [
-            {type:'Running on deck',          apiType:'running',   icon:'ti-run',            cls:'run',      color:'#f59e0b', labelColor:'#92400e'},
-            {type:'Diving in restricted zone', apiType:'diving',    icon:'ti-arrow-bar-down', cls:'dive',     color:'#ef4444', labelColor:'#7f1d1d'},
-            {type:'Improper attire',           apiType:'attire',    icon:'ti-shirt',          cls:'attire',   color:'#8b5cf6', labelColor:'#3b0764'},
-            {type:'Prohibited object',         apiType:'object',    icon:'ti-package',        cls:'object',   color:'#3b82f6', labelColor:'#1e3a8a'},
-            {type:'Missing wristband',         apiType:'wristband', icon:'ti-id-badge-2',     cls:'wristband',color:'#f59e0b', labelColor:'#92400e'},
+            // Same classes as the trained model (dashboard/models.py ViolationIncident.TYPES).
+            {type:'Height-to-depth risk (staff review)', apiType:'danger_height',     icon:'ti-ruler-measure',  cls:'object',   color:'#3b82f6', labelColor:'#1e3a8a'},
+            {type:'Diving in restricted zone',           apiType:'diving',            icon:'ti-arrow-bar-down', cls:'dive',     color:'#ef4444', labelColor:'#7f1d1d'},
+            {type:'Improper attire',                     apiType:'improper_attire',   icon:'ti-shirt',          cls:'attire',   color:'#8b5cf6', labelColor:'#3b0764'},
+            {type:'Prohibited jumping',                  apiType:'jumping',           icon:'ti-run',            cls:'run',      color:'#f59e0b', labelColor:'#92400e'},
+            {type:'Missing wristband',                   apiType:'missing_wristband', icon:'ti-id-badge-2',     cls:'wristband',color:'#f59e0b', labelColor:'#92400e'},
         ];
 
         // Maps API type strings back to the VIOLATIONS format for incoming poll data
@@ -284,6 +319,76 @@
         function hideFeedOffline(){
             document.getElementById('feedOffline').style.display = 'none';
         }
+
+        // Live camera first; if the server reports no camera, fall back to the demo recordings.
+        const demoGrid = document.getElementById('demoGrid');
+        const demoVideos = demoGrid ? Array.from(demoGrid.querySelectorAll('img')) : [];
+        let demoMode = false;
+
+        function startDemoMode(){
+            if(demoMode) return;
+            demoMode = true;
+            liveFeed.removeAttribute('src');
+            liveFeed.style.display = 'none';
+            hideFeedOffline();
+            document.getElementById('videoFeed').classList.add('demo-mode');
+            demoGrid.classList.add('active');
+            const badge = document.getElementById('feedModeBadge');
+            badge.classList.replace('badge-live', 'badge-demo');
+            badge.title = 'No live camera detected. Showing recorded demo footage.';
+            document.getElementById('feedModeText').textContent = 'Demo feed';
+            demoVideos.forEach(feed => {
+                feed.addEventListener('error', () => feed.parentElement.classList.add('failed'));
+                feed.src = feed.dataset.src;
+            });
+            layoutDemoGrid();
+            new ResizeObserver(layoutDemoGrid).observe(demoGrid);
+            resizeCanvas();
+        }
+
+        // Size the demo tiles as large as possible while keeping the video's landscape shape:
+        // try every column count and keep the one that gives the widest tile.
+        const DEMO_ASPECT = 16 / 9;
+        function layoutDemoGrid(){
+            if(!demoGrid) return;
+            const style = getComputedStyle(demoGrid);
+            const gap = parseFloat(style.columnGap) || 0;
+            const W = demoGrid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const H = demoGrid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            const focused = demoGrid.classList.contains('focused');
+            const n = focused ? 1 : demoVideos.length;
+            if(W <= 0 || H <= 0 || !n) return;
+            let best = {cols: 1, w: 0};
+            for(let cols = 1; cols <= n; cols++){
+                const rows = Math.ceil(n / cols);
+                const w = Math.min((W - gap * (cols - 1)) / cols,
+                                   (H - gap * (rows - 1)) / rows * DEMO_ASPECT);
+                if(w > best.w) best = {cols, w};
+            }
+            const w = Math.floor(best.w);
+            demoGrid.style.setProperty('--demo-cols', best.cols);
+            demoGrid.style.setProperty('--demo-tile-w', w + 'px');
+            demoGrid.style.setProperty('--demo-tile-h', Math.floor(w / DEMO_ASPECT) + 'px');
+        }
+
+        // Click a camera to fill the video area with it; click again to go back to the grid.
+        demoGrid && demoGrid.querySelectorAll('.demo-tile').forEach(tile => {
+            tile.addEventListener('click', () => {
+                const enlarge = !tile.classList.contains('focus');
+                demoGrid.querySelectorAll('.demo-tile').forEach(t => t.classList.remove('focus'));
+                demoGrid.classList.toggle('focused', enlarge);
+                if(enlarge) tile.classList.add('focus');
+                tile.querySelector('.demo-tile-hint').textContent = enlarge ? 'Click to go back' : 'Click to enlarge';
+                layoutDemoGrid();
+            });
+        });
+
+        liveFeed.addEventListener('load', hideFeedOffline);
+        liveFeed.addEventListener('error', () => {
+            if(demoVideos.length) startDemoMode();
+            else showFeedOffline();
+        });
+        liveFeed.src = liveFeed.dataset.src;
 
         function drawDetectionBox(box){
             const alpha = box.life / box.maxLife;
@@ -321,26 +426,26 @@
             document.getElementById('statActive').textContent = activeBoxes.length;
         }
 
-        function addAlert(viol, conf){
+        const LOG_URL = "{% url 'violation_log' %}";
+        function addAlert(viol, conf, cameraId, timestamp, incidentId, hasScreenshot){
             alertCount++;
             document.getElementById('alertCount').textContent = alertCount;
             document.getElementById('sideAlertCount').textContent = alertCount;
-            document.getElementById('topAlertBadge').textContent = alertCount + ' alert' + (alertCount===1?'':'s') + ' today';
-            document.getElementById('statConf').textContent = conf+'%';
 
             const list = document.getElementById('alertsList');
             const placeholder = list.querySelector('.no-violations-placeholder');
             if(placeholder) placeholder.remove();
 
             const now = new Date();
-            const ts = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+            const ts = timestamp || now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
             const item = document.createElement('div');
             item.className = 'alert-item';
             item.innerHTML = `<div class="alert-icon ${viol.cls}"><i class="ti ${viol.icon}" aria-hidden="true"></i></div>
                 <div class="alert-body">
                 <div class="alert-type">${viol.type}</div>
-                <div class="alert-time">${ts}</div>
+                <div class="alert-time">${ts} · ${cameraId || 'CAM-01'}</div>
                 <div class="alert-conf">Confidence: ${conf}%</div>
+                ${incidentId ? `<div class="alert-links">${hasScreenshot ? `<a href="/violations/${incidentId}/screenshot/" target="_blank" rel="noopener">Screenshot</a> · ` : ''}<a href="${LOG_URL}?status=pending">Review in log</a></div>` : ''}
                 </div>`;
             list.insertBefore(item, list.firstChild);
             if(list.children.length>10) list.removeChild(list.lastChild);
@@ -388,15 +493,22 @@
                 if(data.violations && data.violations.length > 0){
                     data.violations.forEach(v => {
                         if(v.id > pollingLastId) pollingLastId = v.id;
-                        const viol = API_VIOL_MAP[v.type] || VIOLATIONS[0];
+                        const viol = API_VIOL_MAP[v.type]
+                            || {type: v.label, icon: 'ti-alert-triangle', cls: 'dive', color: '#ef4444'};
                         const conf = Math.round(v.confidence * 100);
-                        addAlert(viol, conf);
-                        spawnBoxDirect(viol, conf);
+                        addAlert(viol, conf, v.camera_id, v.timestamp, v.id, v.has_screenshot);
+                        // Demo feeds already show the model's real boxes, so skip the placeholder box.
+                        if(!demoMode) spawnBoxDirect(viol, conf);
                     });
                 }
                 // Server is authoritative for the "Detections today" counter
                 if(data.total !== undefined){
                     document.getElementById('statTotal').textContent = data.total;
+                    document.getElementById('topAlertBadge').textContent = data.total + ' alert' + (data.total===1?'':'s') + ' today';
+                }
+                if(data.avg_confidence_today !== undefined){
+                    document.getElementById('statConf').textContent =
+                        data.avg_confidence_today === null ? '—' : data.avg_confidence_today + '%';
                 }
             } catch(e) {}
         }

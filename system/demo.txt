@@ -1,0 +1,5 @@
+$env:DETECTION_MODE = "full"
+$env:MODEL_PATH = "best.pt"
+$env:CAMERA_SOURCE = "C:demo2.mp4"
+$env:LOOP_VIDEO = "1"
+python detection/run_detection.py 

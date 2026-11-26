@@ -1,11 +1,20 @@
+
+
+
 # Core web framework
-django>=4.2,<5.0
+django>=5.2,<6.0
+
+# PostgreSQL driver (only used when DB_ENGINE=postgres in .env)
+psycopg[binary]>=3.2
 
 # Computer vision pipeline
 opencv-python>=4.8
 
 # YOLOv8 object detection
 ultralytics>=8.0
+
+# Multi-object tracker dependency (ByteTrack, per-person violation tracking)
+lap>=0.5.12
 
 # HTTP requests (detection script → Django API)
 requests>=2.31

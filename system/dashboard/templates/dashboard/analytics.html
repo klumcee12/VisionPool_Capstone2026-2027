@@ -20,7 +20,7 @@
         main{max-width:1180px;margin:0 auto;padding:30px 24px}
         h1{margin:0;font-size:25px}
         .subtitle{margin:7px 0 24px;color:#64748b;font-size:14px}
-        .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+        .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
         .card,.chart-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 8px #0f172a08}
         .card{padding:18px}
         .label{font-size:12px;color:#64748b}
@@ -40,7 +40,7 @@
         <nav>
             <a href="{% url 'dashboard' %}">Live dashboard</a>
             <a href="{% url 'violation_log' %}">Violation log</a>
-            {% if is_pool_admin %}<a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
+            {% if is_pool_admin %}<a href="{% url 'false_alarms' %}">False alarms</a><a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
             <span>{{ request.user.username }}</span>
             <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
         </nav>
@@ -53,6 +53,7 @@
             <div class="card"><div class="label">Incidents today</div><div class="value">{{ total_today }}</div></div>
             <div class="card"><div class="label">Cameras reporting</div><div class="value">{{ camera_count }}</div></div>
             <div class="card"><div class="label">Average confidence</div><div class="value">{% if average_confidence != None %}{{ average_confidence }}%{% else %}—{% endif %}</div></div>
+            <div class="card"><div class="label">False alarms (not counted)</div><div class="value">{% if is_pool_admin %}<a href="{% url 'false_alarms' %}" style="color:inherit">{{ false_alarm_count }}</a>{% else %}{{ false_alarm_count }}{% endif %}</div></div>
         </section>
         <section class="charts" aria-label="Incident charts">
             <article class="chart-card">

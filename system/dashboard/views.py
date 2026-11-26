@@ -1,15 +1,22 @@
 import json
+import secrets
 import time
 from datetime import timedelta
+from pathlib import Path
 
+import django
 from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Q
 from django.db.models.functions import TruncDate
-from django.http import HttpResponseForbidden, JsonResponse, StreamingHttpResponse
+from django.http import (
+    FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse, StreamingHttpResponse,
+)
+from django.middleware.csrf import CsrfViewMiddleware
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -19,10 +26,39 @@ from django.utils import timezone
 
 from .forms import AccountCreationForm, POOL_ADMIN_GROUP, ViolationCustomerForm
 from .models import ViolationIncident
+from .services import purge_expired_false_alarms_if_due, resolve_screenshot
+
+LOG_PAGE_SIZE = 25
 
 
 def _is_pool_admin(user):
     return user.is_superuser or user.groups.filter(name=POOL_ADMIN_GROUP).exists()
+
+
+def _active_incidents():
+    """Incidents that count as violations: everything except rejected false alarms."""
+    return ViolationIncident.objects.exclude(review_status=ViolationIncident.REJECTED)
+
+
+def _today_stats():
+    today = _active_incidents().filter(timestamp__date=timezone.localdate())
+    average = today.aggregate(value=Avg('confidence'))['value']
+    return today.count(), (round(average * 100) if average is not None else None)
+
+
+def _session_info():
+    try:
+        import cv2
+        opencv = cv2.__version__
+    except ImportError:
+        opencv = 'not installed'
+    from detection.run_detection import MODEL_PATH
+    return {
+        'model_file': Path(MODEL_PATH).name,
+        'django_version': django.get_version(),
+        'opencv_version': opencv,
+        'class_count': len(ViolationIncident.TYPES),
+    }
 
 
 def sign_in(request):
@@ -49,21 +85,34 @@ def sign_out(request):
 
 @login_required
 def dashboard(request):
+    purge_expired_false_alarms_if_due()
     last = ViolationIncident.objects.order_by('-id').first()
-    today = timezone.localdate()
+    total_today, avg_conf_today = _today_stats()
     context = {
         'last_violation_id': last.id if last else 0,
-        'total_today': ViolationIncident.objects.filter(timestamp__date=today).count(),
+        'total_today': total_today,
+        'avg_conf_today': avg_conf_today,
+        'session_info': _session_info(),
         'is_pool_admin': _is_pool_admin(request.user),
+        'demo_videos': [
+            {
+                'url': reverse('demo_feed', args=[index]),
+                'camera_id': f'CAM-{index + 1:02d}',
+                'name': path.stem,
+            }
+            for index, path in enumerate(settings.DEMO_VIDEOS)
+            if path.is_file()
+        ],
     }
     return render(request, 'dashboard/index.html', context)
 
 
 @login_required
 def analytics(request):
+    purge_expired_false_alarms_if_due()
     today = timezone.localdate()
     first_day = today - timedelta(days=6)
-    incidents = ViolationIncident.objects.all()
+    incidents = _active_incidents()
     daily_counts = {
         row['day']: row['total']
         for row in incidents.filter(
@@ -87,6 +136,8 @@ def analytics(request):
         'is_pool_admin': _is_pool_admin(request.user),
         'total_all': incidents.count(),
         'total_today': incidents.filter(timestamp__date=today).count(),
+        'false_alarm_count': ViolationIncident.objects.filter(
+            review_status=ViolationIncident.REJECTED).count(),
         'average_confidence': round(average_confidence * 100) if average_confidence is not None else None,
         'camera_count': incidents.values('camera_id').distinct().count(),
         'daily_labels': [f'{day:%b} {day.day}' for day in week_dates],
@@ -96,10 +147,10 @@ def analytics(request):
     })
 
 
-@login_required
-def violation_log(request):
-    incidents = ViolationIncident.objects.all()
+def _filtered_incident_page(request, incidents, allowed_statuses):
+    """Apply the log's search/type/status filters and pagination."""
     violation_type = request.GET.get('type', '')
+    status = request.GET.get('status', '')
     search = request.GET.get('q', '').strip()
     valid_types = {value for value, _ in ViolationIncident.TYPES}
 
@@ -107,6 +158,10 @@ def violation_log(request):
         incidents = incidents.filter(violation_type=violation_type)
     else:
         violation_type = ''
+    if status in {value for value, _ in allowed_statuses}:
+        incidents = incidents.filter(review_status=status)
+    else:
+        status = ''
     if search:
         incidents = incidents.filter(
             Q(cottage_number__icontains=search)
@@ -114,19 +169,108 @@ def violation_log(request):
             | Q(customer_phone__icontains=search)
             | Q(customer_address__icontains=search)
             | Q(camera_id__icontains=search)
+            | Q(notes__icontains=search)
         )
 
-    return render(request, 'dashboard/violation_log.html', {
-        'incidents': incidents,
+    page = Paginator(incidents, LOG_PAGE_SIZE).get_page(request.GET.get('page'))
+    filter_query = request.GET.copy()
+    filter_query.pop('page', None)
+    return {
+        'page': page,
+        'incidents': page.object_list,
         'violation_types': ViolationIncident.TYPES,
+        'review_statuses': allowed_statuses,
         'selected_type': violation_type,
+        'selected_status': status,
         'search': search,
-        'total_count': ViolationIncident.objects.count(),
-        'today_count': ViolationIncident.objects.filter(
-            timestamp__date=timezone.localdate(),
-        ).count(),
+        'filter_query': filter_query.urlencode(),
+    }
+
+
+@login_required
+def violation_log(request):
+    purge_expired_false_alarms_if_due()
+    statuses = [s for s in ViolationIncident.REVIEW_STATUSES if s[0] != ViolationIncident.REJECTED]
+    context = _filtered_incident_page(
+        request, _active_incidents().select_related('reviewed_by'), statuses)
+    context.update({
+        'mode': 'log',
+        'total_count': _active_incidents().count(),
+        'today_count': _active_incidents().filter(timestamp__date=timezone.localdate()).count(),
+        'pending_count': ViolationIncident.objects.filter(review_status=ViolationIncident.PENDING).count(),
         'is_pool_admin': _is_pool_admin(request.user),
     })
+    return render(request, 'dashboard/violation_log.html', context)
+
+
+@login_required
+def false_alarms(request):
+    if not _is_pool_admin(request.user):
+        return HttpResponseForbidden('Only pool administrators can view false alarms.')
+    purge_expired_false_alarms_if_due()
+    rejected = ViolationIncident.objects.filter(
+        review_status=ViolationIncident.REJECTED).select_related('reviewed_by')
+    context = _filtered_incident_page(request, rejected, [])
+    soon = timezone.now() - timedelta(days=settings.FALSE_ALARM_RETENTION_DAYS - 7)
+    context.update({
+        'mode': 'false_alarms',
+        'total_count': rejected.count(),
+        'expiring_count': rejected.filter(timestamp__lt=soon).count(),
+        'retention_days': settings.FALSE_ALARM_RETENTION_DAYS,
+        'is_pool_admin': True,
+    })
+    return render(request, 'dashboard/violation_log.html', context)
+
+
+def _redirect_back(request, target='violation_log'):
+    query = request.GET.urlencode()
+    return redirect(f"{reverse(target)}?{query}" if query else target)
+
+
+@login_required
+def violation_screenshot(request, pk):
+    incident = get_object_or_404(ViolationIncident, pk=pk)
+    if incident.review_status == ViolationIncident.REJECTED and not _is_pool_admin(request.user):
+        raise Http404('Screenshot not found.')
+    path = resolve_screenshot(incident.screenshot_path)
+    if path is None:
+        raise Http404('Screenshot not found.')
+    return FileResponse(open(path, 'rb'), content_type='image/jpeg')
+
+
+@login_required
+@require_http_methods(['POST'])
+def review_violation(request, pk):
+    incident = get_object_or_404(ViolationIncident, pk=pk)
+    back = 'false_alarms' if request.POST.get('next') == 'false_alarms' else 'violation_log'
+    if incident.review_status == ViolationIncident.REJECTED and not _is_pool_admin(request.user):
+        return HttpResponseForbidden('Only pool administrators can change a rejected violation.')
+
+    decision = request.POST.get('decision')
+    if decision == 'approve':
+        incident.review_status = ViolationIncident.APPROVED
+    elif decision == 'reject':
+        incident.review_status = ViolationIncident.REJECTED
+    elif decision == 'reset':
+        incident.review_status = ViolationIncident.PENDING
+    else:
+        messages.error(request, 'Unknown review decision.')
+        return _redirect_back(request, back)
+
+    if incident.review_status == ViolationIncident.PENDING:
+        incident.reviewed_by, incident.reviewed_at = None, None
+    else:
+        incident.reviewed_by, incident.reviewed_at = request.user, timezone.now()
+    incident.notes = request.POST.get('notes', incident.notes).strip()
+    incident.save(update_fields=['review_status', 'reviewed_by', 'reviewed_at', 'notes'])
+
+    if incident.review_status == ViolationIncident.REJECTED:
+        text = (f'Violation #{incident.id} rejected as a false alarm. It was moved to False alarms '
+                f'and will be deleted on {timezone.localtime(incident.deletes_on):%b %d, %Y}.')
+    else:
+        text = f'Violation #{incident.id} marked as {incident.get_review_status_display().lower()}.'
+    messages.success(request, text)
+    return _redirect_back(request, back)
 
 
 @login_required
@@ -139,9 +283,7 @@ def update_violation_customer(request, pk):
         messages.success(request, 'Customer details saved.')
     else:
         messages.error(request, 'Customer details were not saved. Check the field lengths and try again.')
-
-    query = request.GET.urlencode()
-    return redirect(f"{reverse('violation_log')}?{query}" if query else 'violation_log')
+    return _redirect_back(request)
 
 
 @login_required
@@ -168,51 +310,84 @@ def manage_accounts(request):
     })
 
 
+def _valid_api_key(request):
+    expected = settings.VISIONPOOL_API_KEY
+    supplied = request.headers.get('X-API-Key', '')
+    return bool(expected) and secrets.compare_digest(supplied.encode(), expected.encode())
+
+
+def _csrf_rejection(request):
+    """CSRF check for dashboard (session) POSTs; the view is csrf_exempt for the API key path."""
+    return CsrfViewMiddleware(lambda req: None).process_view(request, None, (), {})
+
+
+def _text(body, key, max_length, default=''):
+    value = body.get(key)
+    return str(value)[:max_length] if value not in (None, '') else default
+
+
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 def violations_api(request):
     if request.method == 'GET':
         if not request.user.is_authenticated:
             return JsonResponse({'error': 'Authentication required.'}, status=401)
-        since_id = int(request.GET.get('since_id', 0))
+        try:
+            since_id = int(request.GET.get('since_id', 0))
+        except ValueError:
+            return JsonResponse({'error': 'since_id must be a whole number.'}, status=400)
         qs = ViolationIncident.objects.filter(id__gt=since_id).order_by('id')[:50]
-        today = timezone.localdate()
         data = [
             {
                 'id':        v.id,
                 'type':      v.violation_type,
                 'label':     v.get_violation_type_display(),
                 'confidence': round(v.confidence, 2),
-                'timestamp': v.timestamp.strftime('%H:%M:%S'),
+                'timestamp': timezone.localtime(v.timestamp).strftime('%H:%M:%S'),
                 'camera_id': v.camera_id,
+                'has_screenshot': bool(v.screenshot_path),
             }
             for v in qs
         ]
+        total_today, avg_conf_today = _today_stats()
         return JsonResponse({
             'violations': data,
-            'total': ViolationIncident.objects.filter(timestamp__date=today).count(),
+            'total': total_today,
+            'avg_confidence_today': avg_conf_today,
         })
 
-    body = json.loads(request.body)
+    # Recording a violation: the detection script authenticates with the shared API key;
+    # signed-in dashboard users may also post (with a CSRF token).
+    if not _valid_api_key(request):
+        if not request.user.is_authenticated:
+            return JsonResponse({'error': 'A valid X-API-Key header is required.'}, status=401)
+        if _csrf_rejection(request) is not None:
+            return JsonResponse({'error': 'CSRF check failed.'}, status=403)
+
+    try:
+        body = json.loads(request.body)
+        confidence = float(body.get('confidence', 0.0))
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({'error': 'Send a JSON object with a numeric confidence.'}, status=400)
+    if body.get('type') not in {value for value, _ in ViolationIncident.TYPES}:
+        return JsonResponse({'error': f"Unknown violation type: {body.get('type')!r}."}, status=400)
+    if not 0.0 <= confidence <= 1.0:
+        return JsonResponse({'error': 'confidence must be a fraction between 0 and 1.'}, status=400)
     incident = ViolationIncident.objects.create(
-        violation_type=body.get('type', 'running'),
-        confidence=float(body.get('confidence', 0.0)),
-        screenshot_path=body.get('screenshot_path', ''),
-        camera_id=body.get('camera_id', 'CAM-01'),
-        cottage_number=body.get('cottage_number') or '',
-        customer_name=body.get('customer_name') or '',
-        customer_phone=body.get('customer_phone') or '',
-        customer_address=body.get('customer_address') or '',
+        violation_type=body['type'],
+        confidence=confidence,
+        screenshot_path=_text(body, 'screenshot_path', 500),
+        camera_id=_text(body, 'camera_id', 50, 'CAM-01'),
+        cottage_number=_text(body, 'cottage_number', 50),
+        customer_name=_text(body, 'customer_name', 150),
+        customer_phone=_text(body, 'customer_phone', 30),
+        customer_address=_text(body, 'customer_address', 255),
     )
     return JsonResponse({'id': incident.id, 'status': 'created'}, status=201)
 
 
-def _mjpeg_frames():
+def _mjpeg_frames(cap):
     import cv2
-
-    cap = cv2.VideoCapture(settings.CAMERA_SOURCE)
-    if not cap.isOpened():
-        return
 
     try:
         while True:
@@ -231,18 +406,43 @@ def _mjpeg_frames():
 
 @login_required
 def video_feed(request):
+    import cv2
+
+    cap = cv2.VideoCapture(settings.CAMERA_SOURCE)
+    if not cap.isOpened():
+        cap.release()
+        # A non-image error response makes the dashboard switch to the demo videos.
+        return HttpResponse('Camera unavailable.', status=503, content_type='text/plain')
     return StreamingHttpResponse(
-        _mjpeg_frames(),
+        _mjpeg_frames(cap),
+        content_type='multipart/x-mixed-replace; boundary=frame',
+    )
+
+
+@login_required
+def demo_feed(request, index):
+    """MJPEG stream of a demo video, with YOLO detection boxes drawn on it."""
+    from .demo_cameras import get_camera
+
+    if index < 0 or index >= len(settings.DEMO_VIDEOS):
+        raise Http404('Unknown demo video.')
+    if not settings.DEMO_VIDEOS[index].is_file():
+        raise Http404('Demo video file not found.')
+
+    camera = get_camera(index)
+    camera.ensure_running()
+    return StreamingHttpResponse(
+        camera.mjpeg_stream(),
         content_type='multipart/x-mixed-replace; boundary=frame',
     )
 
 
 @login_required
 def status_api(request):
-    today = timezone.localdate()
+    total_today, _ = _today_stats()
     return JsonResponse({
         'status': 'running',
-        'model':  'YOLOv8n',
-        'total_today': ViolationIncident.objects.filter(timestamp__date=today).count(),
-        'total_all':   ViolationIncident.objects.count(),
+        'model':  _session_info()['model_file'],
+        'total_today': total_today,
+        'total_all':   _active_incidents().count(),
     })

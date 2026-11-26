@@ -1,0 +1,31 @@
+(roboflow downloaded dataset)
+
+!pip install -q ultralytics roboflow
+
+
+from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")
+model.train(
+    data=f"{dataset.location}/data.yaml",
+    epochs=100,
+    imgsz=640,
+    batch=16,
+    patience=20,
+    device=0,
+    project="/kaggle/working/visionpool",
+    name="run6",        (change number)
+)
+
+best = YOLO("/kaggle/working/visionpool/run4/weights/best.pt")
+m = best.val(data=f"{dataset.location}/data.yaml", split="test", device=0)
+print("Precision:", m.box.mp)
+print("Recall:", m.box.mr)
+print("mAP50:", m.box.map50)
+print("mAP50-95:", m.box.map)
+
+
+!cp /kaggle/working/visionpool/run4/weights/best.pt /kaggle/working/best.pt
+
+
+ps. make sure ung accelerator ng kaggle is gpu t4 x2

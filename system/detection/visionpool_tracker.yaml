@@ -1,0 +1,10 @@
+# ByteTrack settings for VisionPool's per-person violation tracking.
+# Tuned for pool footage: people are often half-hidden by water or splashes, and the demo
+# detector skips frames on a CPU, so lost tracks are kept longer than the default.
+tracker_type: bytetrack
+track_high_thresh: 0.4   # detections above this are matched first
+track_low_thresh: 0.1    # weaker detections can still extend an existing track
+new_track_thresh: 0.5    # a new person ID needs a reasonably confident detection
+track_buffer: 90         # frames a lost person is remembered (default 30)
+match_thresh: 0.8
+fuse_score: True

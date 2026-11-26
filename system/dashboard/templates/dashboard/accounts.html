@@ -42,6 +42,7 @@
             <a href="{% url 'dashboard' %}">Live dashboard</a>
             <a href="{% url 'violation_log' %}">Violation log</a>
             <a href="{% url 'analytics' %}">System report</a>
+            <a href="{% url 'false_alarms' %}">False alarms</a>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
         </nav>
     </header>
