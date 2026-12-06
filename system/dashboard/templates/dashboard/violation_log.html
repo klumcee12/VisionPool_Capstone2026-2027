@@ -1,26 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% if mode == 'false_alarms' %}False alarms{% else %}Violation log{% endif %} · VisionPool</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        *{box-sizing:border-box}
-        body{margin:0;background:#f8fafc;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
-        .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;background:#fff;border-bottom:1px solid #e2e8f0}
-        .brand{font-size:17px;font-weight:700;color:#0284c7}
-        nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-        nav a{padding:8px 10px;border-radius:8px;color:#475569;text-decoration:none;font-size:13px;font-weight:600}
-        nav a:hover,nav a.active{background:#e0f2fe;color:#0369a1}
-        .user{color:#64748b;font-size:13px;padding:0 6px}
-        button,.button{border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;padding:8px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
-        button:hover,.button:hover{background:#f1f5f9}
-        main{max-width:1440px;margin:0 auto;padding:30px 24px}
+{% extends "dashboard/base.html" %}
+{% block title %}{% if mode == 'false_alarms' %}False alarms{% else %}Violation review{% endif %}{% endblock %}
+{% block style %}
+        main{max-width:1440px}
+        .heading{align-items:flex-start}
         .heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:22px}
-        h1{margin:0;font-size:25px}
-        .subtitle{margin:7px 0 0;color:#64748b;font-size:14px}
         .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px}
         .card,.log-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 8px #0f172a08}
         .card{padding:16px 18px}
@@ -28,12 +11,11 @@
         .value{margin-top:8px;font-size:25px;font-weight:700}
         .filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;border-bottom:1px solid #e2e8f0}
         .filters input,.filters select{min-height:38px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;padding:8px 10px;color:#0f172a;font:inherit;font-size:13px}
-        .filters input{width:min(360px,100%)}
-        .filters select{min-width:190px}
+        .filters input[type=search]{width:min(360px,100%);flex:1 1 260px}
+        .filters select{width:auto;min-width:190px}
         .filters .primary{border-color:#0284c7;background:#0284c7;color:#fff}
         .filters .primary:hover{background:#0369a1}
         .result-count{margin-left:auto;color:#64748b;font-size:12px}
-        .table-wrap{overflow-x:auto}
         table{width:100%;border-collapse:collapse;min-width:1100px;text-align:left}
         th{padding:12px 14px;background:#f8fafc;color:#64748b;font-size:11px;font-weight:700;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap}
         td{padding:14px;border-top:1px solid #f1f5f9;font-size:13px;vertical-align:top}
@@ -46,8 +28,6 @@
         .empty{text-align:center;padding:46px 16px;color:#64748b}
         .empty strong{display:block;margin-bottom:6px;color:#334155;font-size:15px}
         .note{padding:12px 16px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px}
-        .message{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#dcfce7;color:#166534;font-size:13px}
-        .message.error{background:#fee2e2;color:#991b1b}
         details summary{color:#0369a1;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
         .edit-form{display:grid;gap:7px;min-width:220px;margin-top:8px}
         .edit-form input{width:100%;min-height:32px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-size:12px}
@@ -78,29 +58,35 @@
         .approve{border-color:#16a34a;background:#16a34a;color:#fff}.approve:hover{background:#15803d}
         .reject{border-color:#dc2626;background:#fff;color:#b91c1c}.reject:hover{background:#fef2f2}
         @media(max-width:680px){.topbar{align-items:flex-start;flex-direction:column;padding:14px}.user{padding:6px}.heading{flex-direction:column}main{padding:22px 14px}.cards{gap:9px}.card{padding:14px}.result-count{width:100%;margin-left:0}}
-    </style>
-</head>
-<body>
-    <header class="topbar">
-        <div class="brand">VisionPool · Compliance Monitor</div>
-        <nav aria-label="Main navigation">
-            <a href="{% url 'dashboard' %}">Live dashboard</a>
-            <a href="{% url 'violation_log' %}"{% if mode == 'log' %} class="active" aria-current="page"{% endif %}>Violation log</a>
-            <a href="{% url 'analytics' %}">System report</a>
-            {% if is_pool_admin %}<a href="{% url 'false_alarms' %}"{% if mode == 'false_alarms' %} class="active" aria-current="page"{% endif %}>False alarms</a>
-            <a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
-            <span class="user">{{ request.user.username }}</span>
-            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
-        </nav>
-    </header>
-    <main>
+        .filters label.date{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:#64748b}
+        .filters input[type=date]{width:auto;min-height:36px;padding:6px 8px}
+        .chip-row{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px 0}
+        .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600;text-decoration:none}
+        .chip:hover{background:#fde68a}
+        .needs{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:600}
+        .dlg-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+        .dlg-side{display:grid;gap:10px;align-content:start}
+        .cust{padding:14px;border:1px solid var(--sky-200);border-radius:12px;background:var(--sky-50)}
+        .cust h3{margin:0;font-size:14px;color:var(--sky-900)}
+        .cust p{margin:3px 0 10px;font-size:12px;color:var(--muted)}
+        .cust-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+        .cust-grid .wide{grid-column:1/-1}
+        .cust label{margin:0 0 4px;font-size:12px}
+        .cust label .req{color:#b91c1c}
+        .cust input{background:#fff}
+        .dlg-body .label{font-size:12px;font-weight:600;color:#334155}
+        .save-details{border-color:var(--sky-600);color:var(--sky-700)}
+        @media(max-width:820px){.dlg-grid{grid-template-columns:1fr}}
+        .role-tag{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:10px;background:var(--sky-100);color:var(--sky-700);font-size:11px;font-weight:600}
+{% endblock %}
+{% block content %}
         <div class="heading">
             <div>
                 {% if mode == 'false_alarms' %}
                 <h1>False alarms</h1>
                 <p class="subtitle">Detections that staff rejected as false alarms. They don't count in the log or the reports, and each one is deleted automatically, with its screenshot, {{ retention_days }} days after it was detected. Restore one if it was rejected by mistake.</p>
                 {% else %}
-                <h1>Violation log</h1>
+                <h1>Violation review</h1>
                 <p class="subtitle">Check each detection's screenshot, approve real violations or reject false alarms, and record customer or cottage details.{% if is_pool_admin %} Rejected detections move to <a href="{% url 'false_alarms' %}">False alarms</a>.{% endif %}</p>
                 {% endif %}
             </div>
@@ -117,30 +103,32 @@
             {% endif %}
             <article class="card"><div class="label">Matching this view</div><div class="value">{{ page.paginator.count }}</div></article>
         </section>
-        {% for message in messages %}
-            <p class="message{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</p>
-        {% endfor %}
         <section class="log-card" aria-label="Violation records">
-            <form class="filters" method="get">
-                <input type="search" name="q" value="{{ search }}" placeholder="Search name, cottage, phone, address, camera or notes" aria-label="Search violation records">
-                <select name="type" aria-label="Filter by violation type">
+            <form class="filters" method="get" id="filterForm">
+                <input type="search" name="q" value="{{ search }}" placeholder="Search #ID, cottage, payer, phone, address, camera, reviewer…" aria-label="Search violation records">
+                <select name="type" aria-label="Filter by violation type" data-auto>
                     <option value="">All violation types</option>
                     {% for value, label in violation_types %}
                         <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
                 {% if review_statuses %}
-                <select name="status" aria-label="Filter by review status">
+                <select name="status" aria-label="Filter by review status" data-auto>
                     <option value="">All review statuses</option>
                     {% for value, label in review_statuses %}
                         <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
                 {% endif %}
-                <button class="primary" type="submit">Apply filters</button>
-                {% if search or selected_type or selected_status %}<a class="button" href="{{ request.path }}">Clear</a>{% endif %}
+                <label class="date">From <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" data-auto></label>
+                <label class="date">To <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" data-auto></label>
+                <button class="primary" type="submit"><span aria-hidden="true">⌕</span> Search</button>
+                {% if filtered %}<a class="button" href="{{ request.path }}">Clear all</a>{% endif %}
                 <span class="result-count">{{ page.paginator.count }} result{{ page.paginator.count|pluralize }}</span>
             </form>
+            {% if mode == 'log' and needs_details_count and selected_status != 'needs_details' %}
+            <div class="chip-row"><a class="chip" href="?status=needs_details">⚠ {{ needs_details_count }} approved violation{{ needs_details_count|pluralize }} still missing customer details</a></div>
+            {% endif %}
             {% if incidents %}
                 <div class="table-wrap">
                     <table>
@@ -150,13 +138,12 @@
                                 <th>Date &amp; time</th>
                                 <th>Violation</th>
                                 <th>Cottage no.</th>
-                                <th>Customer name</th>
-                                <th>Phone number</th>
+                                <th>Payer / violator</th>
                                 <th>Address</th>
+                                <th>Telephone</th>
                                 <th>Camera</th>
                                 <th>Confidence</th>
                                 <th>{% if mode == 'false_alarms' %}Review &amp; deletion{% else %}Review{% endif %}</th>
-                                <th>Update customer</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -173,16 +160,17 @@
                                     <td><span class="type">{{ incident.get_violation_type_display }}</span></td>
                                     <td>{% if incident.cottage_number %}<span class="primary-text">{{ incident.cottage_number }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
                                     <td>{% if incident.customer_name %}<span class="primary-text">{{ incident.customer_name }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
-                                    <td>{% if incident.customer_phone %}<span class="primary-text">{{ incident.customer_phone }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
                                     <td>{% if incident.customer_address %}<span class="muted">{{ incident.customer_address }}</span>{% else %}<span class="muted">Not provided</span>{% endif %}</td>
+                                    <td>{% if incident.customer_phone %}<span class="primary-text">{{ incident.customer_phone }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
                                     <td><span class="camera">{{ incident.camera_id }}</span></td>
                                     <td><span class="confidence">{{ incident.confidence_percent }}%</span></td>
                                     <td>
                                         <span class="status {{ incident.review_status }}">{{ incident.get_review_status_display }}</span>
-                                        {% if incident.reviewed_by %}<span class="muted">by {{ incident.reviewed_by.username }}<br>{{ incident.reviewed_at|date:"M j, g:i A" }}</span>{% endif %}
+                                        {% if incident.review_status == 'approved' %}{% if not incident.cottage_number or not incident.customer_name or not incident.customer_address %}<br><span class="needs">Details missing</span>{% endif %}{% endif %}
+                                        {% if incident.reviewed_by %}<span class="muted">by {{ incident.reviewed_by.username }}{% if incident.reviewed_by_role %} <span class="role-tag">{{ incident.reviewed_by_role }}</span>{% endif %}<br>{{ incident.reviewed_at|date:"M j, g:i A" }}</span>{% endif %}
                                         {% if incident.notes %}<span class="muted">&ldquo;{{ incident.notes|truncatechars:80 }}&rdquo;</span>{% endif %}
                                         {% if mode == 'false_alarms' %}<span class="muted"><strong>Deletes {{ incident.deletes_on|date:"M j, Y" }}</strong> (in {{ incident.deletes_on|timeuntil }})</span>{% endif %}
-                                        <button type="button" class="review-btn" data-review="{{ incident.id }}">{% if mode == 'false_alarms' %}Restore&hellip;{% elif incident.review_status == 'pending' %}Review{% else %}Change{% endif %}</button>
+                                        <button type="button" class="review-btn" data-review="{{ incident.id }}">{% if mode == 'false_alarms' %}Restore&hellip;{% elif incident.review_status == 'pending' %}Review{% else %}Edit details / change{% endif %}</button>
                                         <span hidden data-meta="{{ incident.id }}"
                                               data-label="{{ incident.get_violation_type_display }}"
                                               data-when="{{ incident.timestamp|date:'M j, Y g:i:s A' }}"
@@ -190,22 +178,14 @@
                                               data-confidence="{{ incident.confidence_percent }}"
                                               data-status="{{ incident.get_review_status_display }}"
                                               data-notes="{{ incident.notes }}"
+                                              data-cottage="{{ incident.cottage_number }}"
+                                              data-name="{{ incident.customer_name }}"
+                                              data-address="{{ incident.customer_address }}"
+                                              data-phone="{{ incident.customer_phone }}"
+                                              data-raw-status="{{ incident.review_status }}"
                                               data-has-shot="{% if incident.screenshot_path %}1{% endif %}"
                                               data-shot="{% url 'violation_screenshot' incident.id %}"
                                               data-action="{% url 'review_violation' incident.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"></span>
-                                    </td>
-                                    <td>
-                                        <details>
-                                            <summary>Edit details</summary>
-                                            <form class="edit-form" method="post" action="{% url 'update_violation_customer' incident.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
-                                                {% csrf_token %}
-                                                <input type="text" name="cottage_number" value="{{ incident.cottage_number }}" maxlength="50" placeholder="Cottage number" aria-label="Cottage number">
-                                                <input type="text" name="customer_name" value="{{ incident.customer_name }}" maxlength="150" placeholder="Customer name" aria-label="Customer name">
-                                                <input type="tel" name="customer_phone" value="{{ incident.customer_phone }}" maxlength="30" placeholder="Phone number" aria-label="Phone number">
-                                                <input type="text" name="customer_address" value="{{ incident.customer_address }}" maxlength="255" placeholder="Address" aria-label="Address">
-                                                <button type="submit">Save details</button>
-                                            </form>
-                                        </details>
                                     </td>
                                 </tr>
                             {% endfor %}
@@ -224,13 +204,11 @@
                     </span>
                 </nav>
                 {% endif %}
-                <p class="note">{% if mode == 'false_alarms' %}Deletion is permanent and includes the screenshot file. Restoring a false alarm moves it back to the violation log.{% else %}Customer details are only shown when they are supplied with an incident. Existing detections without customer data are marked “Not provided.”{% endif %}</p>
+                <p class="note">{% if mode == 'false_alarms' %}Deletion is permanent and includes the screenshot file. Restoring a false alarm moves it back to the violation log.{% else %}Customer details are entered in the review window when a violation is approved: cottage number, name of the payer / violator and address are required, telephone is optional.{% endif %}</p>
             {% else %}
-                <div class="empty"><strong>{% if mode == 'false_alarms' %}No false alarms{% else %}No violations found{% endif %}</strong>{% if search or selected_type or selected_status %}Try changing your search or filters.{% elif mode == 'false_alarms' %}Detections rejected in the violation log appear here until they are deleted.{% else %}Recorded safety incidents will appear here.{% endif %}</div>
+                <div class="empty"><strong>{% if mode == 'false_alarms' %}No false alarms{% else %}No violations found{% endif %}</strong>{% if filtered %}Try changing your search or filters.{% elif mode == 'false_alarms' %}Detections rejected in the violation log appear here until they are deleted.{% else %}Recorded safety incidents will appear here.{% endif %}</div>
             {% endif %}
         </section>
-    </main>
-
     <dialog id="reviewDialog" aria-labelledby="reviewTitle">
         <form method="post" id="reviewForm">
             {% csrf_token %}
@@ -240,25 +218,43 @@
                 <button type="button" id="reviewClose">Close</button>
             </div>
             <div class="dlg-body">
-                <div class="dlg-shot" id="reviewShot"></div>
-                <div class="dlg-meta">
-                    <span><b>Type</b><span id="rvLabel"></span></span>
-                    <span><b>When</b><span id="rvWhen"></span></span>
-                    <span><b>Camera</b><span id="rvCamera"></span></span>
-                    <span><b>Confidence</b><span id="rvConf"></span>%</span>
-                    <span><b>Status</b><span id="rvStatus"></span></span>
+                <div class="dlg-grid">
+                    <div class="dlg-side">
+                        <div class="dlg-shot" id="reviewShot"></div>
+                        <div class="dlg-meta">
+                            <span><b>Type</b><span id="rvLabel"></span></span>
+                            <span><b>When</b><span id="rvWhen"></span></span>
+                            <span><b>Camera</b><span id="rvCamera"></span></span>
+                            <span><b>Confidence</b><span id="rvConf"></span>%</span>
+                            <span><b>Status</b><span id="rvStatus"></span></span>
+                        </div>
+                    </div>
+                    <div class="dlg-side">
+                        <fieldset class="cust" style="margin:0">
+                            <h3>Violator / payer details</h3>
+                            <p>Ask the guest before approving. Needed to approve: cottage, name and address.</p>
+                            <div class="cust-grid">
+                                <div><label for="rvCottage">Cottage no. <span class="req">*</span></label><input type="text" id="rvCottage" name="cottage_number" maxlength="50" placeholder="e.g. C-12" data-required></div>
+                                <div><label for="rvPhone">Telephone (optional)</label><input type="tel" id="rvPhone" name="customer_phone" maxlength="30" placeholder="e.g. 0917 123 4567"></div>
+                                <div class="wide"><label for="rvName">Payer / violator name <span class="req">*</span></label><input type="text" id="rvName" name="customer_name" maxlength="150" placeholder="Name of the cottage payer or the guest" data-required></div>
+                                <div class="wide"><label for="rvAddress">Address <span class="req">*</span></label><input type="text" id="rvAddress" name="customer_address" maxlength="255" placeholder="Barangay, city / municipality, province" data-required></div>
+                            </div>
+                        </fieldset>
+                        <label class="label" for="rvNotes">Review notes (optional)</label>
+                        <textarea id="rvNotes" name="notes" maxlength="2000" placeholder="e.g. Guest was warned at the pool deck — or: false alarm, shadow on the water"></textarea>
+                    </div>
                 </div>
-                <label class="label" for="rvNotes">Review notes (optional)</label>
-                <textarea id="rvNotes" name="notes" maxlength="2000" placeholder="e.g. Guest was warned at the pool deck — or: false alarm, shadow on the water"></textarea>
                 <div class="dlg-actions">
-                    <button type="submit" name="decision" value="reset">{% if mode == 'false_alarms' %}Restore as pending{% else %}Mark as pending{% endif %}</button>
-                    {% if mode != 'false_alarms' %}<button type="submit" name="decision" value="reject" class="reject">Reject (false alarm)</button>{% endif %}
-                    <button type="submit" name="decision" value="approve" class="approve">Approve violation</button>
+                    <button type="submit" name="decision" value="reset" formnovalidate>{% if mode == 'false_alarms' %}Restore as pending{% else %}Mark as pending{% endif %}</button>
+                    {% if mode != 'false_alarms' %}<button type="submit" name="decision" value="reject" class="reject" formnovalidate>Reject (false alarm)</button>
+                    <button type="submit" name="decision" value="details" class="save-details" id="saveDetailsBtn" formnovalidate>Save details only</button>{% endif %}
+                    <button type="submit" name="decision" value="approve" class="approve" id="approveBtn">Approve violation</button>
                 </div>
             </div>
         </form>
     </dialog>
-
+{% endblock %}
+{% block scripts %}
     <script>
         (function () {
             const dialog = document.getElementById('reviewDialog');
@@ -282,6 +278,17 @@
                 set('rvLabel', d.label); set('rvWhen', d.when); set('rvCamera', d.camera);
                 set('rvConf', d.confidence); set('rvStatus', d.status);
                 document.getElementById('rvNotes').value = d.notes || '';
+                document.getElementById('rvCottage').value = d.cottage || '';
+                document.getElementById('rvName').value = d.name || '';
+                document.getElementById('rvAddress').value = d.address || '';
+                document.getElementById('rvPhone').value = d.phone || '';
+                // Already approved: only correct the details (keeps who approved it).
+                document.getElementById('approveBtn').hidden = d.rawStatus === 'approved';
+                const saveBtn = document.getElementById('saveDetailsBtn');
+                if (saveBtn) {
+                    saveBtn.textContent = d.rawStatus === 'approved' ? 'Save details' : 'Save details only';
+                    saveBtn.className = d.rawStatus === 'approved' ? 'approve' : 'save-details';
+                }
                 shot.replaceChildren();
                 if (d.hasShot) {
                     const img = new Image();
@@ -293,7 +300,15 @@
                     shot.textContent = 'No screenshot was saved for this detection.';
                 }
                 dialog.showModal();
+                (d.rawStatus === 'pending' ? document.getElementById('rvCottage') : document.getElementById('reviewClose')).focus();
             }
+
+            // The approve button needs the required details; the others don't.
+            dialog.querySelectorAll('[data-required]').forEach(input => input.required = true);
+
+            // Filters apply as soon as a dropdown or date changes.
+            document.querySelectorAll('#filterForm [data-auto]').forEach(el =>
+                el.addEventListener('change', () => el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit()));
 
             document.querySelectorAll('[data-review]').forEach(btn =>
                 btn.addEventListener('click', () => openReview(btn.dataset.review)));
@@ -301,5 +316,4 @@
             dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
         })();
     </script>
-</body>
-</html>
+{% endblock %}

@@ -1,92 +1,89 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Staff accounts · VisionPool</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        *{box-sizing:border-box}
-        body{margin:0;background:#f8fafc;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
-        header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:white;border-bottom:1px solid #e2e8f0}
-        .brand{font-size:17px;font-weight:700;color:#0284c7}
-        nav{display:flex;gap:16px;align-items:center}
-        a{color:#0369a1;text-decoration:none;font-size:13px;font-weight:600}
-        button{padding:9px 13px;border:0;border-radius:8px;background:#0284c7;color:white;font:inherit;font-weight:600;cursor:pointer}
-        nav button{border:1px solid #cbd5e1;background:white;color:#334155}
-        main{max-width:1050px;margin:0 auto;padding:30px 24px}
-        h1{margin:0;font-size:24px}
-        .subtitle{color:#64748b;font-size:14px}
-        .layout{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.4fr);gap:18px;margin-top:22px}
-        .panel{padding:20px;background:white;border:1px solid #e2e8f0;border-radius:14px}
-        h2{margin:0 0 15px;font-size:16px}
-        label{display:block;margin:13px 0 5px;font-size:13px;font-weight:600}
-        input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
-        .helptext{display:block;margin-top:5px;color:#64748b;font-size:11px}
-        .errorlist{padding-left:18px;color:#b91c1c;font-size:12px}
-        .errorlist.nonfield{margin-bottom:14px}
-        .form-row{margin-bottom:10px}
-        .table-wrap{overflow-x:auto}
-        table{width:100%;border-collapse:collapse;font-size:13px}
-        th,td{padding:12px 9px;border-bottom:1px solid #e2e8f0;text-align:left}
-        th{color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-        .role{display:inline-block;padding:4px 8px;border-radius:20px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600}
-        @media(max-width:760px){.layout{grid-template-columns:1fr}header{align-items:flex-start;gap:12px;flex-direction:column}}
-    </style>
-</head>
-<body>
-    <header>
-        <div class="brand">VisionPool · Staff accounts</div>
-        <nav>
-            <a href="{% url 'dashboard' %}">Live dashboard</a>
-            <a href="{% url 'violation_log' %}">Violation log</a>
-            <a href="{% url 'analytics' %}">System report</a>
-            <a href="{% url 'false_alarms' %}">False alarms</a>
-            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
-        </nav>
-    </header>
-    <main>
-        <h1>Account management</h1>
-        <p class="subtitle">Create login accounts for pool staff and administrators.</p>
-        <div class="layout">
-            <section class="panel">
-                <h2>Create account</h2>
-                <form method="post">
-                    {% csrf_token %}
-                    {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
-                    {% for field in form %}
-                        <div class="form-row">
-                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                            {{ field }}
-                            {% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}
-                            {{ field.errors }}
-                        </div>
-                    {% endfor %}
-                    <button type="submit">Create account</button>
-                </form>
-            </section>
-            <section class="panel">
-                <h2>System accounts</h2>
-                <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-                        <tbody>
-                            {% for account in users %}
-                                <tr>
-                                    <td>{{ account.username }}</td>
-                                    <td>{{ account.email|default:"—" }}</td>
-                                    <td><span class="role">{{ account.pool_role }}</span></td>
-                                    <td>{% if account.is_active %}Active{% else %}Disabled{% endif %}</td>
-                                </tr>
-                            {% empty %}
-                                <tr><td colspan="4">No accounts found.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+{% extends "dashboard/base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block style %}
+    .layout{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.4fr);gap:18px;margin-top:4px}
+    .form-row{margin-bottom:6px}
+    .role{display:inline-block;padding:4px 8px;border-radius:20px;background:var(--sky-100);color:var(--sky-700);font-size:11px;font-weight:600}
+    .role.admin{background:#ede9fe;color:#5b21b6}
+    .perm{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--sky-50);font-size:12px;line-height:1.6;color:var(--sky-900)}
+    .perm b{display:block}
+    .audit{margin-top:18px}
+    .decision{font-weight:600}
+    .decision.approve{color:#166534}.decision.reject{color:#b91c1c}.decision.reset{color:#475569}
+    .small{font-size:12px;color:var(--muted)}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}}
+{% endblock %}
+{% block content %}
+    <div class="heading">
+        <div>
+            <h1>Account management</h1>
+            <p class="subtitle">Create login accounts for pool staff and administrators.</p>
         </div>
-    </main>
-</body>
-</html>
+    </div>
+    <div class="layout">
+        <section class="panel">
+            <h2>Create account</h2>
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
+                {% for field in form %}
+                    <div class="form-row">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}
+                        {{ field.errors }}
+                    </div>
+                {% endfor %}
+                <button class="primary" type="submit" style="margin-top:12px">Create account</button>
+            </form>
+            <div class="perm">
+                <b>Pool staff can</b>open the live view, review violations (approve / reject), and edit customer details. Every decision is saved with their name and role.
+                <b style="margin-top:6px">Pool administrators can also</b>see the system report, false alarms, cameras, resort settings and accounts.
+            </div>
+        </section>
+        <section class="panel">
+            <h2>System accounts</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for account in users %}
+                            <tr>
+                                <td>{{ account.username }}</td>
+                                <td>{{ account.email|default:"—" }}</td>
+                                <td><span class="role{% if account.pool_role == 'Pool administrator' %} admin{% endif %}">{{ account.pool_role }}</span></td>
+                                <td>{% if account.is_active %}Active{% else %}Disabled{% endif %}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4">No accounts found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <section class="panel audit">
+        <h2>Recent review decisions</h2>
+        {% if recent_reviews %}
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>When</th><th>Reviewer</th><th>Role</th><th>Decision</th><th>Violation</th><th>Notes</th></tr></thead>
+                <tbody>
+                {% for r in recent_reviews %}
+                    <tr>
+                        <td>{{ r.created_at|date:"M j, Y" }}<div class="small">{{ r.created_at|date:"g:i A" }}</div></td>
+                        <td>{{ r.username }}</td>
+                        <td><span class="role{% if r.role == 'Pool administrator' %} admin{% endif %}">{{ r.role }}</span></td>
+                        <td><span class="decision {{ r.decision }}">{{ r.get_decision_display }}</span></td>
+                        <td>#{{ r.incident_id }} · {{ r.incident.get_violation_type_display }}</td>
+                        <td class="small">{{ r.notes|truncatechars:70|default:"—" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="small">No review decisions yet.</p>
+        {% endif %}
+    </section>
+{% endblock %}

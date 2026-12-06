@@ -1,0 +1,131 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ label }} report{% endblock %}
+{% block style %}
+    .crumbs{font-size:13px;margin-bottom:10px}
+    .crumbs a{text-decoration:none;font-weight:600}
+    .title{display:flex;align-items:center;gap:12px}
+    .type-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;color:#fff;font-size:22px}
+    .period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .seg{display:inline-flex;padding:3px;border:1px solid var(--line-2);border-radius:10px;background:#fff}
+    .seg a{padding:6px 12px;border-radius:7px;color:var(--ink-2);text-decoration:none;font-size:13px;font-weight:600}
+    .seg a.on{background:var(--sky-600);color:#fff}
+    .period-nav{display:flex;gap:6px}
+    .period-nav .disabled{opacity:.4;pointer-events:none}
+    .period-label{margin:0 0 16px;font-size:14px;color:var(--sky-900);font-weight:600}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px}
+    .card{padding:16px 18px}
+    .label{font-size:12px;color:var(--muted)}
+    .value{margin-top:8px;font-size:26px;font-weight:700}
+    .charts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+    .chart-card{padding:18px}
+    .chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+    .chart-head h2{margin:0}
+    .chart-head span{font-size:12px;color:var(--muted)}
+    .chart-wrap{height:260px;position:relative}
+    .switch{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+    .switch a{padding:5px 10px;border:1px solid var(--line-2);border-radius:20px;font-size:12px;text-decoration:none;color:var(--ink-2);background:#fff}
+    .switch a:hover{background:var(--sky-50)}
+    .table-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+    .table-head h2{margin:0}
+    .cam{font-family:Consolas,monospace;font-size:12px}
+    .small{font-size:12px;color:var(--muted)}
+    .thumb{display:block;width:88px;height:54px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#f1f5f9}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+    .empty{padding:30px;text-align:center;color:var(--muted)}
+    .cams{display:flex;gap:8px;flex-wrap:wrap}
+    .cams span{padding:4px 9px;border-radius:20px;background:var(--sky-50);color:var(--sky-900);font-size:12px}
+    @media(max-width:900px){.charts{grid-template-columns:1fr}}
+{% endblock %}
+{% block content %}
+    <div class="crumbs"><a href="{% url 'analytics' %}?{{ period_query }}"><i class="ti ti-arrow-left" aria-hidden="true"></i> System report</a></div>
+    <div class="heading">
+        <div class="title">
+            <span class="type-icon" style="background:{{ color }}"><i class="ti {{ icon }}" aria-hidden="true"></i></span>
+            <div><h1>{{ label }}</h1><p class="subtitle" style="margin:2px 0 0">Approved violations of this type.</p></div>
+        </div>
+        <div class="period-bar">
+            <div class="seg" role="group" aria-label="Report period">
+                {% for value, name in periods %}<a href="?period={{ value }}&amp;date={{ anchor|date:'Y-m-d' }}" class="{% if value == period %}on{% endif %}">{{ name }}</a>{% endfor %}
+            </div>
+            <div class="period-nav">
+                <a class="button" href="?period={{ period }}&amp;date={{ prev_date }}" aria-label="Previous"><i class="ti ti-chevron-left" aria-hidden="true"></i></a>
+                <a class="button{% if not next_date %} disabled{% endif %}" href="{% if next_date %}?period={{ period }}&amp;date={{ next_date }}{% endif %}" aria-label="Next"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+            </div>
+        </div>
+    </div>
+    <div class="switch" aria-label="Other violation types">
+        {% for v, l in other_types %}<a href="{% url 'type_report' v %}?{{ period_query }}">{{ l }}</a>{% endfor %}
+    </div>
+    <p class="period-label">{{ period_label }}</p>
+
+    <section class="cards">
+        <div class="card"><div class="label">Approved this {{ period }}</div><div class="value">{{ total_period }}</div></div>
+        <div class="card"><div class="label">Approved, all time</div><div class="value">{{ total_all }}</div></div>
+        <div class="card"><div class="label">Waiting for review</div><div class="value"><a href="{% url 'violation_log' %}?status=pending&amp;type={{ vtype }}" style="color:inherit;text-decoration:none">{{ pending_type }}</a></div></div>
+        <div class="card"><div class="label">Busiest time</div><div class="value" style="font-size:19px">{{ busiest_hour|default:"—" }}</div></div>
+        <div class="card"><div class="label">Average confidence</div><div class="value">{% if average_confidence != None %}{{ average_confidence }}%{% else %}—{% endif %}</div></div>
+    </section>
+
+    <section class="charts">
+        <article class="card chart-card">
+            <div class="chart-head"><h2>Approved violations</h2><span>{{ trend_title }}</span></div>
+            <div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="Bar chart of {{ label }} violations"></canvas></div>
+        </article>
+        <article class="card chart-card">
+            <div class="chart-head"><h2>Time of day detected</h2><span>Per hour</span></div>
+            <div class="chart-wrap"><canvas id="hourChart" role="img" aria-label="Line chart of {{ label }} violations by hour"></canvas></div>
+        </article>
+    </section>
+
+    <article class="card">
+        <div class="table-head">
+            <h2>All records · {{ period_label }}</h2>
+            {% if camera_rows %}<div class="cams">{% for cam, n in camera_rows %}<span>{{ cam }} · {{ n }}</span>{% endfor %}</div>{% endif %}
+        </div>
+        {% if page.object_list %}
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Screenshot</th><th>Date &amp; time</th><th>Camera</th><th>Confidence</th><th>Cottage</th><th>Payer / violator</th><th>Address</th><th>Telephone</th><th>Approved by</th><th>Notes</th></tr></thead>
+                <tbody>
+                {% for v in page.object_list %}
+                <tr>
+                    <td>{% if v.screenshot_path %}<a class="thumb" href="{% url 'violation_screenshot' v.id %}" target="_blank" rel="noopener"><img src="{% url 'violation_screenshot' v.id %}" alt="Screenshot #{{ v.id }}" loading="lazy"></a>{% else %}<span class="small">—</span>{% endif %}</td>
+                    <td>{{ v.timestamp|date:"M j, Y" }}<div class="small">{{ v.timestamp|date:"g:i:s A" }}</div></td>
+                    <td><span class="cam">{{ v.camera_id }}</span></td>
+                    <td><b>{{ v.confidence_percent }}%</b></td>
+                    <td>{{ v.cottage_number|default:"—" }}</td>
+                    <td>{{ v.customer_name|default:"—" }}</td>
+                    <td class="small">{{ v.customer_address|default:"—" }}</td>
+                    <td>{{ v.customer_phone|default:"—" }}</td>
+                    <td>{% if v.reviewed_by %}{{ v.reviewed_by.username }}<div class="small">{{ v.reviewed_by_role }} · {{ v.reviewed_at|date:"M j, g:i A" }}</div>{% else %}—{% endif %}</td>
+                    <td class="small">{{ v.notes|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page.paginator.num_pages > 1 %}
+        <div class="pager">
+            <span>Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }}</span>
+            <span>
+                {% if page.has_previous %}<a class="button" href="?{{ period_query }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+                Page {{ page.number }} of {{ page.paginator.num_pages }}
+                {% if page.has_next %}<a class="button" href="?{{ period_query }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+            </span>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="empty">No approved {{ label|lower }} violations in this period.</div>
+        {% endif %}
+    </article>
+
+    {{ trend_labels|json_script:"trend-labels" }}
+    {{ trend_values|json_script:"trend-values" }}
+    {{ hour_labels|json_script:"hour-labels" }}
+    {{ hour_values|json_script:"hour-values" }}
+{% endblock %}
+{% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% include "dashboard/_report_charts.html" with color=color %}
+{% endblock %}

@@ -1,0 +1,38 @@
+<script>
+    // Shared by the system report and the per-type report: trend bars + time-of-day line,
+    // drawn in the theme's sky blue. Expects trend-labels/-values and hour-labels/-values.
+    const readJSON = id => JSON.parse(document.getElementById(id).textContent);
+    const SKY = '{{ color|default:"#0284c7" }}';
+    Chart.defaults.font.family = 'Inter, "Segoe UI", sans-serif';
+    Chart.defaults.color = '#64748b';
+    const TOOLTIP = {backgroundColor: '#0c4a6e', padding: 10, cornerRadius: 8, displayColors: false,
+                     titleFont: {weight: '600'}};
+    const GRID = {color: '#eef2f7'};
+
+    new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: {labels: readJSON('trend-labels'),
+               datasets: [{label: 'Approved violations', data: readJSON('trend-values'),
+                           backgroundColor: SKY + 'cc', hoverBackgroundColor: SKY,
+                           borderRadius: {topLeft: 4, topRight: 4}, borderSkipped: 'bottom', maxBarThickness: 38}]},
+        options: {responsive: true, maintainAspectRatio: false,
+                  scales: {y: {beginAtZero: true, ticks: {precision: 0}, grid: GRID, border: {display: false}},
+                           x: {grid: {display: false}}},
+                  plugins: {legend: {display: false}, tooltip: TOOLTIP}}
+    });
+
+    new Chart(document.getElementById('hourChart'), {
+        type: 'line',
+        data: {labels: readJSON('hour-labels'),
+               datasets: [{label: 'Approved violations', data: readJSON('hour-values'),
+                           borderColor: SKY, borderWidth: 2, tension: .3, fill: true,
+                           backgroundColor: SKY + '1f', pointRadius: 3, pointHoverRadius: 6,
+                           pointBackgroundColor: '#fff', pointBorderColor: SKY, pointBorderWidth: 2}]},
+        options: {responsive: true, maintainAspectRatio: false,
+                  interaction: {mode: 'index', intersect: false},
+                  scales: {y: {beginAtZero: true, ticks: {precision: 0}, grid: GRID, border: {display: false}},
+                           x: {grid: {display: false}, ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 12}}},
+                  plugins: {legend: {display: false}, tooltip: {...TOOLTIP, callbacks: {
+                      title: items => items[0].label + ' – ' + (readJSON('hour-labels')[(items[0].dataIndex + 1) % 24])}}}}
+    });
+</script>

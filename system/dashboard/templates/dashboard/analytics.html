@@ -1,94 +1,193 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>System report · VisionPool</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        *{box-sizing:border-box}
-        body{margin:0;background:#f8fafc;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
-        .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;background:#fff;border-bottom:1px solid #e2e8f0}
-        .brand{font-size:17px;font-weight:700;color:#0284c7}
-        nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-        a,.button{color:#0369a1;text-decoration:none;font-size:13px;font-weight:600}
-        nav a{padding:8px 10px;border-radius:8px}
-        nav a:hover{background:#e0f2fe}
-        .signout{display:inline}
-        button{padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font:inherit;cursor:pointer}
-        main{max-width:1180px;margin:0 auto;padding:30px 24px}
-        h1{margin:0;font-size:25px}
-        .subtitle{margin:7px 0 24px;color:#64748b;font-size:14px}
-        .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
-        .card,.chart-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 2px 8px #0f172a08}
-        .card{padding:18px}
-        .label{font-size:12px;color:#64748b}
-        .value{margin-top:10px;font-size:27px;font-weight:700}
-        .charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:14px}
-        .chart-card{padding:18px}
-        h2{margin:0 0 16px;font-size:15px}
-        .chart-wrap{height:300px;position:relative}
-        .note{margin-top:16px;color:#64748b;font-size:12px}
-        @media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}}
-        @media(max-width:430px){main{padding:22px 14px}.cards{gap:9px}.card{padding:14px}.value{font-size:23px}}
-    </style>
-</head>
-<body>
-    <header class="topbar">
-        <div class="brand">VisionPool · System report</div>
-        <nav>
-            <a href="{% url 'dashboard' %}">Live dashboard</a>
-            <a href="{% url 'violation_log' %}">Violation log</a>
-            {% if is_pool_admin %}<a href="{% url 'false_alarms' %}">False alarms</a><a href="{% url 'manage_accounts' %}">Staff accounts</a>{% endif %}
-            <span>{{ request.user.username }}</span>
-            <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
-        </nav>
-    </header>
-    <main>
-        <h1>Overall incident report</h1>
-        <p class="subtitle">Summary of recorded pool safety detections across the system.</p>
-        <section class="cards" aria-label="Incident summary">
-            <div class="card"><div class="label">All recorded incidents</div><div class="value">{{ total_all }}</div></div>
-            <div class="card"><div class="label">Incidents today</div><div class="value">{{ total_today }}</div></div>
-            <div class="card"><div class="label">Cameras reporting</div><div class="value">{{ camera_count }}</div></div>
-            <div class="card"><div class="label">Average confidence</div><div class="value">{% if average_confidence != None %}{{ average_confidence }}%{% else %}—{% endif %}</div></div>
-            <div class="card"><div class="label">False alarms (not counted)</div><div class="value">{% if is_pool_admin %}<a href="{% url 'false_alarms' %}" style="color:inherit">{{ false_alarm_count }}</a>{% else %}{{ false_alarm_count }}{% endif %}</div></div>
-        </section>
-        <section class="charts" aria-label="Incident charts">
-            <article class="chart-card">
-                <h2>Incidents by day · last 7 days</h2>
-                <div class="chart-wrap"><canvas id="dailyChart" aria-label="Bar chart showing recorded incidents per day for the last seven days"></canvas></div>
-            </article>
-            <article class="chart-card">
-                <h2>Incidents by violation type · all time</h2>
-                <div class="chart-wrap"><canvas id="typeChart" aria-label="Doughnut chart showing the share of incidents by type"></canvas></div>
-            </article>
-        </section>
-        <p class="note">Reports use all incidents currently stored in the system database. Daily totals use the configured local timezone.</p>
-    </main>
-    {{ daily_labels|json_script:"daily-labels" }}
-    {{ daily_values|json_script:"daily-values" }}
-    {{ type_labels|json_script:"type-labels" }}
-    {{ type_values|json_script:"type-values" }}
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        const dailyLabels = JSON.parse(document.getElementById('daily-labels').textContent);
-        const dailyValues = JSON.parse(document.getElementById('daily-values').textContent);
-        const typeLabels = JSON.parse(document.getElementById('type-labels').textContent);
-        const typeValues = JSON.parse(document.getElementById('type-values').textContent);
-        const colors = ['#0284c7','#38bdf8','#0ea5e9','#22c55e','#f59e0b','#8b5cf6','#ef4444'];
+{% extends "dashboard/base.html" %}
+{% block title %}System report{% endblock %}
+{% block style %}
+    .period-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .seg{display:inline-flex;padding:3px;border:1px solid var(--line-2);border-radius:10px;background:#fff}
+    .seg a{padding:6px 12px;border-radius:7px;color:var(--ink-2);text-decoration:none;font-size:13px;font-weight:600}
+    .seg a.on{background:var(--sky-600);color:#fff}
+    .period-nav{display:flex;align-items:center;gap:6px}
+    .period-nav .button{padding:7px 9px}
+    .period-nav .disabled{opacity:.4;pointer-events:none}
+    .period-nav input[type=date]{padding:7px 8px;border:1px solid var(--line-2);border-radius:8px;font:inherit;font-size:13px}
+    .period-label{margin:0 0 16px;font-size:14px;color:var(--sky-900);font-weight:600}
+    .period-label span{font-weight:500;color:var(--muted)}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px}
+    .card{padding:16px 18px;position:relative;overflow:hidden}
+    .card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--sky-200)}
+    .card.lead::before{background:var(--sky-600)}
+    .card.review{background:linear-gradient(135deg,#fffbeb,#fff);border-color:#fde68a}
+    .card.review::before{background:#f59e0b}
+    .label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+    .value{margin-top:8px;font-size:27px;font-weight:700;color:var(--ink)}
+    .sub{margin-top:4px;font-size:12px;color:var(--muted)}
+    .sub a{font-weight:600;text-decoration:none}
+    .charts{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:14px;margin-bottom:14px}
+    .chart-card{padding:18px}
+    .chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+    .chart-head h2{margin:0}
+    .chart-head span{font-size:12px;color:var(--muted)}
+    .chart-wrap{height:280px;position:relative}
+    .donut-wrap{height:220px;position:relative}
+    .legend{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:4px}
+    .legend a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:13px}
+    .legend a:hover{background:var(--sky-50)}
+    .legend .dot{width:10px;height:10px;border-radius:3px;flex:none}
+    .legend b{margin-left:auto;color:var(--ink)}
+    .legend i.ti{color:var(--faint)}
+    .empty-chart{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center}
+    .sections{display:grid;gap:14px;margin-top:14px}
+    .type-card{overflow:hidden}
+    .type-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--sky-50),#fff)}
+    .type-icon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:18px}
+    .type-head h2{margin:0;font-size:15px}
+    .type-head .count{font-size:12px;color:var(--muted)}
+    .type-head .button{margin-left:auto}
+    .type-empty{padding:18px;color:var(--muted);font-size:13px}
+    .conf{font-weight:600}
+    .reviewer{font-size:12px;color:var(--muted)}
+    .cam{font-family:Consolas,monospace;font-size:12px;color:#475569}
+    .note{margin-top:18px;color:var(--muted);font-size:12px}
+    @media(max-width:900px){.charts{grid-template-columns:1fr}}
+{% endblock %}
+{% block content %}
+    <div class="heading">
+        <div>
+            <h1>System report</h1>
+            <p class="subtitle">Counts approved violations only. Detections still waiting for review are counted separately under <b>For review</b>, and rejected false alarms are left out.</p>
+        </div>
+        <form class="period-bar" method="get">
+            <div class="seg" role="group" aria-label="Report period">
+                {% for value, name in periods %}<a href="?period={{ value }}&amp;date={{ anchor|date:'Y-m-d' }}" class="{% if value == period %}on{% endif %}"{% if value == period %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+            </div>
+            <div class="period-nav">
+                <a class="button" href="?period={{ period }}&amp;date={{ prev_date }}" aria-label="Previous {{ period }}"><i class="ti ti-chevron-left" aria-hidden="true"></i></a>
+                <input type="hidden" name="period" value="{{ period }}">
+                <input type="date" name="date" value="{{ anchor|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" aria-label="Pick a date" onchange="this.form.submit()">
+                <a class="button{% if not next_date %} disabled{% endif %}" href="{% if next_date %}?period={{ period }}&amp;date={{ next_date }}{% endif %}" aria-label="Next {{ period }}"><i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+                {% if not is_current %}<a class="button" href="?period={{ period }}">Today</a>{% endif %}
+            </div>
+        </form>
+    </div>
+    <p class="period-label">{{ period_label }} <span>· {{ start|date:"M j, Y" }}{% if start != end %} – {{ end|date:"M j, Y" }}{% endif %}</span></p>
 
-        new Chart(document.getElementById('dailyChart'), {
-            type: 'bar',
-            data: {labels: dailyLabels, datasets: [{label: 'Incidents', data: dailyValues, backgroundColor: '#38bdf8', borderRadius: 6}]},
-            options: {responsive: true, maintainAspectRatio: false, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}, plugins: {legend: {display: false}}}
-        });
-        new Chart(document.getElementById('typeChart'), {
-            type: 'doughnut',
-            data: {labels: typeLabels, datasets: [{data: typeValues, backgroundColor: colors, borderWidth: 0}]},
-            options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {position: 'bottom'}}}
-        });
+    <section class="cards" aria-label="Summary">
+        <div class="card lead">
+            <div class="label"><i class="ti ti-circle-check" aria-hidden="true"></i>Approved violations</div>
+            <div class="value">{{ total_approved }}</div>
+            <div class="sub">{{ previous_total }} in the previous {{ period }}</div>
+        </div>
+        <div class="card review">
+            <div class="label"><i class="ti ti-hourglass" aria-hidden="true"></i>For review</div>
+            <div class="value">{{ pending_period }}</div>
+            <div class="sub">{{ pending_all }} waiting in total · <a href="{% url 'violation_log' %}?status=pending">Review now</a></div>
+        </div>
+        <div class="card">
+            <div class="label"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>Busiest time</div>
+            <div class="value" style="font-size:20px">{{ busiest_hour|default:"—" }}</div>
+            <div class="sub">Hour with the most violations</div>
+        </div>
+        <div class="card">
+            <div class="label"><i class="ti ti-device-cctv" aria-hidden="true"></i>Cameras reporting</div>
+            <div class="value">{{ camera_count }}</div>
+            <div class="sub">With approved violations</div>
+        </div>
+        <div class="card">
+            <div class="label"><i class="ti ti-target" aria-hidden="true"></i>Average confidence</div>
+            <div class="value">{% if average_confidence != None %}{{ average_confidence }}%{% else %}—{% endif %}</div>
+            <div class="sub">Of approved detections</div>
+        </div>
+        <div class="card">
+            <div class="label"><i class="ti ti-alert-off" aria-hidden="true"></i>False alarms</div>
+            <div class="value"><a href="{% url 'false_alarms' %}" style="color:inherit;text-decoration:none">{{ false_alarm_count }}</a></div>
+            <div class="sub">Rejected this {{ period }}, not counted</div>
+        </div>
+    </section>
+
+    <section class="charts" aria-label="Charts">
+        <article class="card chart-card">
+            <div class="chart-head"><h2>Approved violations</h2><span>{{ trend_title }}</span></div>
+            <div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="Bar chart of approved violations, {{ trend_title|lower }}"></canvas></div>
+        </article>
+        <article class="card chart-card">
+            <div class="chart-head"><h2>By violation type</h2><span>Click a type for its report</span></div>
+            <div class="donut-wrap">
+                <canvas id="typeChart" role="img" aria-label="Doughnut chart of approved violations by type"></canvas>
+                {% if not type_chart.values %}<div class="empty-chart">No approved violations<br>in this period</div>{% endif %}
+            </div>
+            <ul class="legend">
+                {% for s in type_sections %}
+                <li><a href="{{ s.url }}"><span class="dot" style="background:{{ s.color }}"></span>{{ s.label }}<b>{{ s.count }}</b><i class="ti ti-chevron-right" aria-hidden="true"></i></a></li>
+                {% endfor %}
+            </ul>
+        </article>
+    </section>
+
+    <article class="card chart-card">
+        <div class="chart-head"><h2>Time of day violations are detected</h2><span>Approved violations per hour · {{ period_label }}</span></div>
+        <div class="chart-wrap"><canvas id="hourChart" role="img" aria-label="Line chart of approved violations by hour of the day"></canvas></div>
+    </article>
+
+    <section class="sections" aria-label="Violations by type">
+        {% for s in type_sections %}
+        <article class="card type-card" id="type-{{ s.value }}">
+            <div class="type-head">
+                <span class="type-icon" style="background:{{ s.color }}"><i class="ti {{ s.icon }}" aria-hidden="true"></i></span>
+                <div><h2>{{ s.label }}</h2><div class="count">{{ s.count }} approved · {{ period_label }}</div></div>
+                <a class="button" href="{{ s.url }}">Full report <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            {% if s.rows %}
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Date &amp; time</th><th>Camera</th><th>Cottage</th><th>Payer / violator</th><th>Address</th><th>Telephone</th><th>Approved by</th><th>Notes</th></tr></thead>
+                    <tbody>
+                    {% for v in s.rows %}
+                        <tr>
+                            <td>{{ v.timestamp|date:"M j, Y" }}<div class="reviewer">{{ v.timestamp|date:"g:i A" }}</div></td>
+                            <td><span class="cam">{{ v.camera_id }}</span></td>
+                            <td>{{ v.cottage_number|default:"—" }}</td>
+                            <td>{{ v.customer_name|default:"—" }}</td>
+                            <td class="reviewer">{{ v.customer_address|default:"—" }}</td>
+                            <td>{{ v.customer_phone|default:"—" }}</td>
+                            <td>{% if v.reviewed_by %}{{ v.reviewed_by.username }}<div class="reviewer">{{ v.reviewed_by_role|default:"" }}</div>{% else %}—{% endif %}</td>
+                            <td class="reviewer">{{ v.notes|truncatechars:60|default:"—" }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if s.count > s.rows|length %}<div class="type-empty"><a href="{{ s.url }}">See all {{ s.count }} {{ s.label|lower }} records →</a></div>{% endif %}
+            {% else %}
+            <div class="type-empty">No approved {{ s.label|lower }} violations in this period.</div>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </section>
+    <p class="note">Times use the resort's local timezone. Weeks run Monday to Sunday.</p>
+
+    {{ trend_labels|json_script:"trend-labels" }}
+    {{ trend_values|json_script:"trend-values" }}
+    {{ hour_labels|json_script:"hour-labels" }}
+    {{ hour_values|json_script:"hour-values" }}
+    {{ type_chart|json_script:"type-chart" }}
+{% endblock %}
+{% block scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% include "dashboard/_report_charts.html" %}
+    <script>
+        const typeChart = readJSON('type-chart');
+        if (typeChart.values.length) {
+            new Chart(document.getElementById('typeChart'), {
+                type: 'doughnut',
+                data: {labels: typeChart.labels, datasets: [{data: typeChart.values, backgroundColor: typeChart.colors,
+                       borderColor: '#fff', borderWidth: 2, hoverOffset: 6}]},
+                options: {
+                    responsive: true, maintainAspectRatio: false, cutout: '62%',
+                    plugins: {legend: {display: false}, tooltip: {...TOOLTIP, callbacks: {
+                        label: c => ` ${c.label}: ${c.parsed} (click for report)`}}},
+                    onClick: (e, items) => { if (items.length) window.location = typeChart.urls[items[0].index]; },
+                    onHover: (e, items) => { e.native.target.style.cursor = items.length ? 'pointer' : 'default'; },
+                },
+            });
+        }
     </script>
-</body>
-</html>
+{% endblock %}

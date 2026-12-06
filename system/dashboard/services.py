@@ -43,6 +43,39 @@ def resolve_screenshot(stored_path):
     return None
 
 
+def ensure_default_cameras():
+    """First run only: turn the old DEMO_VIDEOS / CAMERA_SOURCE settings into Camera rows,
+    so existing setups keep their feeds. After that, cameras are managed on the Cameras page."""
+    from .models import Camera, SiteSettings
+
+    site = SiteSettings.load()
+    if site.cameras_seeded:
+        return
+    if not Camera.objects.exists():
+        sources = []
+        if str(settings.CAMERA_SOURCE).lower() not in {'', 'none'}:
+            sources.append((str(settings.CAMERA_SOURCE), 'Pool deck', 'Live camera'))
+        for path in settings.DEMO_VIDEOS:
+            if Path(path).is_file():
+                try:
+                    shown = str(Path(path).relative_to(settings.BASE_DIR))
+                except ValueError:
+                    shown = str(path)
+                sources.append((shown, Path(path).stem, 'Demo recording'))
+        for order, (source, name, area) in enumerate(sources):
+            Camera.objects.create(code=Camera.next_code(), name=name, pool_area=area,
+                                  source=source, sort_order=order)
+    site.cameras_seeded = True
+    site.save(update_fields=['cameras_seeded'])
+
+
+def available_video_files():
+    """Video files in the project folder, offered as suggestions when adding a camera."""
+    base = Path(settings.BASE_DIR)
+    return sorted(str(p.relative_to(base)) for ext in ('*.mp4', '*.avi', '*.mov', '*.mkv')
+                  for p in base.glob(ext))
+
+
 def false_alarm_cutoff():
     return timezone.now() - timedelta(days=settings.FALSE_ALARM_RETENTION_DAYS)
 

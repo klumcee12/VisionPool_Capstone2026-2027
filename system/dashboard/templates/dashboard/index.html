@@ -1,536 +1,397 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>VisionPool</title>
+    <title>Live view · {{ site.resort_name }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
     <style>
         :root{
-            --font-sans: 'Inter', 'Segoe UI', Arial, sans-serif;
-            --font-mono: 'Consolas', 'Courier New', monospace;
-            --border-radius-lg: 18px;
-            --border-radius-md: 12px;
-            --color-background-primary: #ffffff;
-            --color-background-secondary: #f8fafc;
-            --color-background-info: #e0f2fe;
-            --color-background-danger: #fee2e2;
-            --color-border-tertiary: #e2e8f0;
-            --color-border-secondary: #cbd5e1;
-            --color-border-danger: #fca5a5;
-            --color-text-primary: #0f172a;
-            --color-text-secondary: #64748b;
-            --color-text-tertiary: #94a3b8;
-            --color-text-info: #0284c7;
-            --color-text-success: #16a34a;
-            --color-text-danger: #dc2626;
+            --font-sans:'Inter','Segoe UI',Arial,sans-serif;
+            --font-mono:'Consolas','Courier New',monospace;
+            --r-md:12px;
+            --bg-1:#ffffff;--bg-2:#f8fafc;--bg-info:#e0f2fe;--bg-danger:#fee2e2;
+            --line-3:#e2e8f0;--line-2:#cbd5e1;--line-danger:#fca5a5;
+            --ink:#0f172a;--ink-2:#64748b;--ink-3:#94a3b8;--info:#0284c7;--ok:#16a34a;--danger:#dc2626;
         }
-
-        body{
-            font-family: var(--font-sans);
-            background: #0f172a;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-        }
-
-        .app{
-            width: 100vw;
-            height: 100vh;
-        }
-
-        .sidebar{
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-        }
-
-        .nav-item{
-            margin: 2px 6px;
-            font-weight: 500;
-        }
-
-        .nav-item.active{
-            background: linear-gradient(90deg, #0ea5e9, #38bdf8);
-            color: white;
-        }
-
-        .nav-item.active i{ color: white; }
-
-        .stat-card{
-            transition: all .25s ease;
-            box-shadow: 0 2px 8px rgba(0,0,0,.05);
-        }
-
-        .stat-card:hover{
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(0,0,0,.08);
-        }
-
-        .video-feed{
-            border: 2px solid rgba(14,165,233,.15);
-            box-shadow: 0 8px 20px rgba(0,0,0,.12);
-        }
-
-        .ctrl-btn{
-            transition: all .2s ease;
-            font-weight: 500;
-        }
-
-        .ctrl-btn:hover{
-            transform: translateY(-1px);
-            box-shadow: 0 4px 10px rgba(0,0,0,.08);
-        }
-
-        .alert-item{ transition: all .2s ease; }
-        .alert-item:hover{ transform: translateX(4px); }
-
-        ::-webkit-scrollbar{ width: 8px; }
-        ::-webkit-scrollbar-track{ background: #f1f5f9; }
-        ::-webkit-scrollbar-thumb{ background: #94a3b8; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover{ background: #64748b; }
-
         *{box-sizing:border-box;margin:0;padding:0}
-        body{font-family:var(--font-sans)}
-        .app{display:flex;height:100vh;overflow:hidden;background:var(--color-background-secondary)}
-        .sidebar{width:200px;min-width:200px;background:var(--color-background-primary);border-right:0.5px solid var(--color-border-tertiary);display:flex;flex-direction:column}
-        .brand{padding:14px 16px;border-bottom:0.5px solid var(--color-border-tertiary)}
-        .brand-title{font-size:15px;font-weight:500;color:var(--color-text-primary)}
-        .brand-sub{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
-        .nav-section{padding:12px 8px 4px;font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:.06em}
-        .nav-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--border-radius-md);cursor:pointer;font-size:13px;color:var(--color-text-secondary);transition:background .15s}
-        .nav-item:hover{background:var(--color-background-secondary)}
-        a.nav-item{text-decoration:none}
-        .nav-item.active{background:var(--color-background-info);color:var(--color-text-info)}
+        body{font-family:var(--font-sans);background:#0f172a;overflow:hidden}
+        .app{display:flex;width:100vw;height:100vh;overflow:hidden;background:var(--bg-2)}
+        .sidebar{width:210px;min-width:210px;background:linear-gradient(180deg,#fff 0%,#f8fafc 100%);border-right:1px solid var(--line-3);display:flex;flex-direction:column}
+        .brand{display:flex;align-items:center;gap:9px;padding:14px;border-bottom:1px solid var(--line-3)}
+        .brand img{width:32px;height:32px;object-fit:contain;border-radius:8px}
+        .brand .mark{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:var(--bg-info);color:var(--info);font-size:18px}
+        .brand-title{font-size:14px;font-weight:600;color:var(--ink);line-height:1.2}
+        .brand-sub{font-size:11px;color:var(--ink-2);margin-top:2px}
+        .nav-section{padding:12px 14px 4px;font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
+        .nav-item{display:flex;align-items:center;gap:8px;margin:2px 6px;padding:8px 12px;border-radius:var(--r-md);font-size:13px;font-weight:500;color:var(--ink-2);text-decoration:none;transition:background .15s}
+        .nav-item:hover{background:var(--bg-2)}
+        .nav-item.active{background:linear-gradient(90deg,#0ea5e9,#38bdf8);color:#fff}
         .nav-item i{font-size:16px}
-        .status-bar{margin-top:auto;padding:12px;border-top:0.5px solid var(--color-border-tertiary)}
+        .nav-count{margin-left:auto;background:#fef3c7;color:#a16207;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px}
+        .nav-item.active .nav-count{background:#fff}
+        .status-bar{margin-top:auto;padding:12px 14px;border-top:1px solid var(--line-3)}
         .status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}
-        .status-text{font-size:12px;color:var(--color-text-secondary)}
-        .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-        .topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--color-background-primary);border-bottom:0.5px solid var(--color-border-tertiary)}
-        .page-title{font-size:15px;font-weight:500;color:var(--color-text-primary)}
+        .status-text{font-size:12px;color:var(--ink-2)}
+        .main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+        .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--bg-1);border-bottom:1px solid var(--line-3)}
+        .page-title{font-size:15px;font-weight:600;color:var(--ink)}
         .topbar-right{display:flex;align-items:center;gap:10px}
         .topbar-right form{margin:0}
-        .account-name{font-size:11px;color:var(--color-text-secondary)}
-        .badge{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:500}
+        .account-name{font-size:11px;color:var(--ink-2)}
+        .badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
         .badge-live{background:#dcfce7;color:#15803d}
+        .badge-closed{background:#fee2e2;color:#b91c1c}
         .badge-alert{background:#fef9c3;color:#a16207}
-        .content{flex:1;overflow:hidden;display:flex;gap:0}
-        .panel-left{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
-        .panel-right{width:230px;min-width:230px;border-left:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary);display:flex;flex-direction:column;overflow:hidden}
-        .video-feed{position:relative;background:#0f172a;border-radius:var(--border-radius-md);overflow:hidden;flex:1;min-height:0}
-        #liveFeed{display:block;width:100%;height:100%;object-fit:cover;background:#0f172a}
-        canvas#overlayCanvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
-        .feed-offline{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--color-text-tertiary);font-size:12px;background:#0f172a}
-        .feed-offline i{font-size:26px}
-        .feed-label{position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;padding:2px 7px;border-radius:4px}
-        .feed-fps{position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.6);color:#4ade80;font-size:11px;padding:2px 7px;border-radius:4px;font-family:var(--font-mono)}
-        .badge-demo{background:#fef3c7;color:#b45309}
-        /* Demo tiles keep the video's landscape shape; JS picks the column count that makes them biggest. */
-        .demo-grid{position:absolute;inset:0;display:none;gap:8px;padding:8px;align-content:center;justify-content:center;grid-template-columns:repeat(var(--demo-cols,1),var(--demo-tile-w,100%));grid-auto-rows:var(--demo-tile-h,auto);background:#0f172a}
-        .demo-grid.active{display:grid}
-        .demo-tile{position:relative;overflow:hidden;background:#020617;border-radius:6px;cursor:zoom-in}
-        .demo-tile img{display:block;width:100%;height:100%;object-fit:contain}
-        .demo-grid.focused .demo-tile{display:none}
-        .demo-grid.focused .demo-tile.focus{display:block;cursor:zoom-out}
-        .demo-tile-hint{position:absolute;right:8px;bottom:8px;padding:3px 7px;border-radius:4px;background:rgba(2,6,23,.7);color:#e2e8f0;font-size:10px;opacity:0;transition:opacity .15s;pointer-events:none}
-        .demo-tile:hover .demo-tile-hint{opacity:1}
-        .demo-tile .feed-fps{color:#fbbf24}
-        .demo-tile-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;padding:12px;text-align:center;color:var(--color-text-tertiary);font-size:12px;background:#020617}
-        .demo-tile-error i{font-size:22px}
-        .demo-tile.failed .demo-tile-error{display:flex}
-        .live-feed-tags{display:contents}
-        .video-feed.demo-mode .live-feed-tags{display:none}
+        .content{flex:1;overflow:hidden;display:flex}
+        .panel-left{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden;min-width:0}
+        .panel-right{width:240px;min-width:240px;border-left:1px solid var(--line-3);background:var(--bg-1);display:flex;flex-direction:column;overflow:hidden}
+        .controls-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .ctrl-btn{display:flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:500;padding:5px 10px;border-radius:var(--r-md);border:1px solid var(--line-2);background:var(--bg-1);color:var(--ink);cursor:pointer;transition:all .2s;text-decoration:none}
+        .ctrl-btn:hover{background:var(--bg-2);transform:translateY(-1px)}
+        .ctrl-btn.active{background:var(--bg-danger);border-color:var(--line-danger);color:var(--danger)}
+        .conf-saved{font-size:11px;color:var(--ok);min-width:52px}
+        .conf-label input:disabled{opacity:.55;cursor:not-allowed}
+        .conf-label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;margin-left:auto}
+        /* camera grid: JS picks the column count that makes the 16:9 tiles biggest */
+        .video-feed{position:relative;flex:1;min-height:0;background:#0f172a;border-radius:var(--r-md);overflow:hidden;border:2px solid rgba(14,165,233,.15);box-shadow:0 8px 20px rgba(0,0,0,.12)}
+        .cam-grid{position:absolute;inset:0;display:grid;gap:8px;padding:8px;align-content:center;justify-content:center;grid-template-columns:repeat(var(--cols,1),var(--tile-w,100%));grid-auto-rows:var(--tile-h,auto)}
+        .cam-tile{position:relative;overflow:hidden;background:#020617;border-radius:8px;cursor:zoom-in}
+        .cam-tile img{display:block;width:100%;height:100%;object-fit:contain}
+        .cam-grid.focused .cam-tile{display:none}
+        .cam-grid.focused .cam-tile.focus{display:block;cursor:zoom-out}
+        .feed-label{position:absolute;top:8px;left:8px;max-width:calc(100% - 90px);background:rgba(2,6,23,.72);color:#fff;font-size:11px;padding:3px 8px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .feed-label b{font-family:var(--font-mono)}
+        .feed-tag{position:absolute;top:8px;right:8px;background:rgba(2,6,23,.72);color:#4ade80;font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;font-family:var(--font-mono)}
+        .feed-tag.closed{color:#fca5a5}
+        .tile-hint{position:absolute;right:8px;bottom:8px;padding:3px 7px;border-radius:4px;background:rgba(2,6,23,.7);color:#e2e8f0;font-size:10px;opacity:0;transition:opacity .15s;pointer-events:none}
+        .cam-tile:hover .tile-hint{opacity:1}
+        .tile-error{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;padding:12px;text-align:center;color:var(--ink-3);font-size:12px;background:#020617}
+        .tile-error i{font-size:22px}
+        .cam-tile.failed .tile-error{display:flex}
+        .no-cams{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#94a3b8;font-size:13px;text-align:center}
+        .no-cams i{font-size:30px}
+        .no-cams a{color:#7dd3fc}
+        .closed-banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;display:none;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;background:#7f1d1d;color:#fff;font-size:12px;font-weight:600;box-shadow:0 4px 12px #0006}
+        .video-feed.closed .closed-banner{display:flex}
+        .legend{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--ink-2)}
+        .legend span{display:inline-flex;align-items:center;gap:5px}
+        .legend i.sw{width:14px;height:10px;border-radius:2px;border:2px solid;display:inline-block}
         .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-        .stat-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 12px}
-        .stat-label{font-size:11px;color:var(--color-text-secondary);margin-bottom:4px}
-        .stat-value{font-size:20px;font-weight:500;color:var(--color-text-primary)}
-        .stat-value.red{color:var(--color-text-danger)}
-        .stat-value.green{color:var(--color-text-success)}
-        .alerts-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:0.5px solid var(--color-border-tertiary)}
-        .alerts-title{font-size:13px;font-weight:500;color:var(--color-text-primary)}
+        .stat-card{background:var(--bg-1);border:1px solid var(--line-3);border-radius:var(--r-md);padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+        .stat-label{font-size:11px;color:var(--ink-2);margin-bottom:4px}
+        .stat-value{font-size:20px;font-weight:600;color:var(--ink)}
+        .stat-value.amber{color:#b45309}
+        .stat-value.green{color:var(--ok)}
+        .alerts-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line-3)}
+        .alerts-title{font-size:13px;font-weight:600;color:var(--ink)}
         .alerts-list{flex:1;overflow-y:auto;padding:8px}
-        .alert-item{display:flex;gap:8px;padding:8px;border-radius:var(--border-radius-md);margin-bottom:6px;border:0.5px solid var(--color-border-tertiary);background:var(--color-background-primary);cursor:pointer;transition:background .15s;align-items:flex-start}
-        .alert-item:hover{background:var(--color-background-secondary)}
-        .alert-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
-        .alert-icon.run{background:#fef3c7;color:#d97706}
-        .alert-icon.dive{background:#fee2e2;color:#dc2626}
-        .alert-icon.attire{background:#ede9fe;color:#7c3aed}
-        .alert-icon.object{background:#dbeafe;color:#2563eb}
-        .alert-icon.wristband{background:#fef3c7;color:#d97706}
+        .alert-item{display:flex;gap:8px;padding:8px;border-radius:var(--r-md);margin-bottom:6px;border:1px solid var(--line-3);border-left-width:4px;background:var(--bg-1);align-items:flex-start;transition:transform .2s}
+        .alert-item:hover{transform:translateX(3px)}
+        .alert-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:15px;color:#111}
         .alert-body{flex:1;min-width:0}
-        .alert-type{font-size:12px;font-weight:500;color:var(--color-text-primary)}
-        .alert-time{font-size:11px;color:var(--color-text-tertiary);margin-top:2px}
-        .alert-conf{font-size:11px;color:var(--color-text-secondary)}
+        .alert-type{font-size:12px;font-weight:600;color:var(--ink)}
+        .alert-time{font-size:11px;color:var(--ink-3);margin-top:2px}
+        .alert-conf{font-size:11px;color:var(--ink-2)}
         .alert-links{font-size:11px;margin-top:3px}
         .alert-links a{color:#0369a1;text-decoration:none;font-weight:600}
         .alert-links a:hover{text-decoration:underline}
-        .log-section{border-top:0.5px solid var(--color-border-tertiary);padding:10px 14px}
-        .log-title{font-size:12px;font-weight:500;color:var(--color-text-secondary);margin-bottom:8px}
-        .log-row{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;border-bottom:0.5px solid var(--color-border-tertiary)}
+        .log-section{border-top:1px solid var(--line-3);padding:10px 14px}
+        .log-title{font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:8px}
+        .log-row{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:3px 0;border-bottom:1px solid var(--line-3)}
         .log-row:last-child{border-bottom:none}
-        .log-label{color:var(--color-text-secondary)}
-        .log-val{color:var(--color-text-primary);font-weight:500}
-        .controls-bar{display:flex;gap:8px;align-items:center}
-        .ctrl-btn{display:flex;align-items:center;gap:5px;font-size:12px;padding:5px 10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);cursor:pointer}
-        .ctrl-btn:hover{background:var(--color-background-secondary)}
-        .ctrl-btn.active{background:var(--color-background-danger);border-color:var(--color-border-danger);color:var(--color-text-danger)}
-        .conf-label{font-size:12px;color:var(--color-text-secondary);display:flex;align-items:center;gap:6px;margin-left:auto}
+        .log-label{color:var(--ink-2)}
+        .log-val{color:var(--ink);font-weight:500;text-align:right}
+        ::-webkit-scrollbar{width:8px}
+        ::-webkit-scrollbar-track{background:#f1f5f9}
+        ::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:10px}
     </style>
 </head>
 <body>
-    <div class="app">
-    <div class="sidebar">
+<div class="app">
+    <aside class="sidebar">
         <div class="brand">
-        <div class="brand-title"><i class="ti ti-eye" aria-hidden="true" style="margin-right:5px;color:var(--color-text-info)"></i>VisionPool</div>
-        <div class="brand-sub">Compliance Monitor</div>
+            {% if site.logo %}<img src="{{ site.logo.url }}" alt="">{% else %}<span class="mark"><i class="ti ti-eye" aria-hidden="true"></i></span>{% endif %}
+            <div><div class="brand-title">{{ site.resort_name }}</div><div class="brand-sub">VisionPool monitor</div></div>
         </div>
         <div class="nav-section">Monitor</div>
-        <a class="nav-item active" href="{% url 'dashboard' %}"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
-        <a class="nav-item" href="{% url 'analytics' %}"><i class="ti ti-chart-bar"></i>System report</a>
-        <div class="nav-item"><i class="ti ti-bell"></i>Alerts <span style="margin-left:auto;background:var(--color-background-danger);color:var(--color-text-danger);font-size:10px;padding:1px 6px;border-radius:10px" id="sideAlertCount">0</span></div>
+        <a class="nav-item active" href="{% url 'dashboard' %}"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Live view</a>
+        <a class="nav-item" href="{% url 'violation_log' %}"><i class="ti ti-clipboard-check" aria-hidden="true"></i>Violation review <span class="nav-count" id="pendingNav" title="Waiting for review">{{ pending_count }}</span></a>
+        {% if is_pool_admin %}
+        <a class="nav-item" href="{% url 'analytics' %}"><i class="ti ti-chart-pie" aria-hidden="true"></i>System report</a>
         <div class="nav-section">Manage</div>
-        <a class="nav-item" href="{% url 'violation_log' %}"><i class="ti ti-clipboard-list"></i>Violation log</a>
-        {% if is_pool_admin %}<a class="nav-item" href="{% url 'false_alarms' %}"><i class="ti ti-alert-off"></i>False alarms</a><a class="nav-item" href="{% url 'manage_accounts' %}"><i class="ti ti-users"></i>Staff accounts</a>{% endif %}
-        <div class="nav-item"><i class="ti ti-settings"></i>Settings</div>
+        <a class="nav-item" href="{% url 'false_alarms' %}"><i class="ti ti-alert-off" aria-hidden="true"></i>False alarms</a>
+        <a class="nav-item" href="{% url 'manage_cameras' %}"><i class="ti ti-device-cctv" aria-hidden="true"></i>Cameras</a>
+        <a class="nav-item" href="{% url 'site_settings' %}"><i class="ti ti-building-cottage" aria-hidden="true"></i>Resort settings</a>
+        <a class="nav-item" href="{% url 'manage_accounts' %}"><i class="ti ti-users" aria-hidden="true"></i>Accounts</a>
+        {% endif %}
         <div class="status-bar">
-        <span class="status-dot" id="statusDot"></span>
-        <span class="status-text" id="statusText">YOLOv8 running</span>
+            <span class="status-dot" id="statusDot"></span>
+            <span class="status-text" id="statusText">{% if pool_open %}YOLOv8 running{% else %}Pool closed · detection paused{% endif %}</span>
         </div>
-    </div>
+    </aside>
 
     <div class="main">
         <div class="topbar">
-        <div class="page-title">Live monitoring — Pool area A</div>
-        <div class="topbar-right">
-            <span class="badge badge-live" id="feedModeBadge"><i class="ti ti-circle-filled" style="font-size:9px;margin-right:3px" aria-hidden="true"></i><span id="feedModeText">Live</span></span>
-            <span class="badge badge-alert" id="topAlertBadge">{{ total_today }} alert{{ total_today|pluralize }} today</span>
-            <span class="account-name">{{ request.user.username }} · {% if is_pool_admin %}Pool administrator{% else %}Pool staff{% endif %}</span>
-            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="ctrl-btn" type="submit">Sign out</button></form>
-            <button class="ctrl-btn" id="pauseBtn" onclick="togglePause()"><i class="ti ti-player-pause" id="pauseIcon"></i><span id="pauseLabel">Pause</span></button>
-        </div>
+            <div class="page-title">Live monitoring · {{ cameras|length }} camera{{ cameras|length|pluralize }}</div>
+            <div class="topbar-right">
+                <span class="badge {% if pool_open %}badge-live{% else %}badge-closed{% endif %}" id="poolBadge"><i class="ti ti-circle-filled" style="font-size:8px" aria-hidden="true"></i><span id="poolBadgeText">{% if pool_open %}Pool open{% else %}Pool closed{% endif %}</span></span>
+                <span class="badge badge-alert" id="topAlertBadge">{{ total_today }} alert{{ total_today|pluralize }} today</span>
+                <span class="account-name">{{ request.user.username }} · {{ user_role }}</span>
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="ctrl-btn" type="submit">Sign out</button></form>
+                <button class="ctrl-btn" id="pauseBtn" onclick="togglePause()"><i class="ti ti-player-pause" id="pauseIcon"></i><span id="pauseLabel">Pause alerts</span></button>
+            </div>
         </div>
 
         <div class="content">
-        <div class="panel-left">
-            <div class="controls-bar">
-            <button class="ctrl-btn" onclick="clearViolations()"><i class="ti ti-trash"></i> Clear</button>
-            <button class="ctrl-btn" onclick="forceViolation()"><i class="ti ti-alert-triangle"></i> Trigger violation</button>
-            <div class="conf-label">Threshold <input type="range" min="50" max="95" value="70" id="confSlider" step="1" style="width:70px"> <span id="confVal">70%</span></div>
-            </div>
-            <div class="video-feed" id="videoFeed">
-            <img id="liveFeed" alt="Live camera feed" data-src="{% url 'video_feed' %}">
-            {% if demo_videos %}
-            <div class="demo-grid" id="demoGrid">
-                {% for video in demo_videos %}
-                <div class="demo-tile">
-                <img data-src="{{ video.url }}" alt="Demo recording for {{ video.camera_id }}">
-                <div class="demo-tile-error"><i class="ti ti-video-off" aria-hidden="true"></i>Could not open {{ video.name }}.mp4 on the server.</div>
-                <div class="feed-label">{{ video.camera_id }} · Demo recording</div>
-                <div class="feed-fps">DEMO</div>
-                <div class="demo-tile-hint">Click to enlarge</div>
+            <div class="panel-left">
+                <div class="controls-bar">
+                    <button class="ctrl-btn" onclick="clearAlerts()"><i class="ti ti-trash"></i> Clear alerts</button>
+                    <button class="ctrl-btn" onclick="forceViolation()"><i class="ti ti-alert-triangle"></i> Trigger violation</button>
+                    {% if is_pool_admin %}<a class="ctrl-btn" href="{% url 'manage_cameras' %}"><i class="ti ti-device-cctv"></i> Manage cameras</a>{% endif %}
+                    <div class="conf-label" title="{% if is_pool_admin %}Minimum confidence for a detection to be recorded. Saved for all cameras.{% else %}Minimum confidence for a detection to be recorded. Only pool administrators can change it.{% endif %}">Detection threshold <input type="range" min="50" max="95" value="{{ threshold_percent }}" id="confSlider" step="1" style="width:80px" aria-label="Detection confidence threshold"{% if not is_pool_admin %} disabled{% endif %}> <span id="confVal">{{ threshold_percent }}%</span> <span id="confSaved" class="conf-saved" aria-live="polite"></span></div>
                 </div>
-                {% endfor %}
+                <div class="video-feed{% if not pool_open %} closed{% endif %}" id="videoFeed">
+                    <div class="closed-banner"><i class="ti ti-moon" aria-hidden="true"></i>Pool closed (hours: {{ site.hours_label }}) · no violations are recorded</div>
+                    {% if cameras %}
+                    <div class="cam-grid" id="camGrid">
+                        {% for cam in cameras %}
+                        <div class="cam-tile">
+                            <img data-src="{% url 'camera_feed' cam.id %}" alt="{{ cam.code }} {{ cam.name }} live feed">
+                            <div class="tile-error"><i class="ti ti-video-off" aria-hidden="true"></i>{{ cam.code }} is not responding.<br>Check its source on the Cameras page.</div>
+                            <div class="feed-label"><b>{{ cam.code }}</b> · {{ cam.name }}{% if cam.pool_area %} · {{ cam.pool_area }}{% endif %}</div>
+                            <div class="feed-tag{% if not pool_open %} closed{% endif %}">{% if pool_open %}{% if cam.is_file %}REC{% else %}LIVE{% endif %}{% else %}CLOSED{% endif %}</div>
+                            <div class="tile-hint">Click to enlarge</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="no-cams"><i class="ti ti-device-cctv-off" aria-hidden="true"></i>No cameras are enabled.{% if is_pool_admin %}<a href="{% url 'manage_cameras' %}">Add a camera</a>{% else %}<span>Ask a pool administrator to add one.</span>{% endif %}</div>
+                    {% endif %}
+                </div>
+                <div class="legend" aria-label="Detection box colours">
+                    <b style="font-weight:600">Box colours:</b>
+                    {% for value, label, hex in legend %}<span><i class="sw" style="border-color:{{ hex }};background:{{ hex }}33"></i>{{ label }}</span>{% endfor %}
+                    <span><i class="sw" style="border-color:#969696;background:#96969633"></i>Staff (not flagged)</span>
+                    <span><i class="sw" style="border-color:#ebebeb;border-width:1px;background:#0f172a"></i>Person</span>
+                </div>
+                <div class="stats-row">
+                    <div class="stat-card"><div class="stat-label">Detections today</div><div class="stat-value" id="statTotal">{{ total_today }}</div></div>
+                    <div class="stat-card"><div class="stat-label">Waiting for review</div><div class="stat-value amber" id="statPending">{{ pending_count }}</div></div>
+                    <div class="stat-card"><div class="stat-label">Avg. confidence today</div><div class="stat-value green" id="statConf">{% if avg_conf_today != None %}{{ avg_conf_today }}%{% else %}—{% endif %}</div></div>
+                </div>
             </div>
-            {% endif %}
-            <canvas id="overlayCanvas"></canvas>
-            <div class="feed-offline" id="feedOffline"><i class="ti ti-camera-off" aria-hidden="true"></i>Camera unavailable — check CAMERA_SOURCE</div>
-            <div class="live-feed-tags">
-                <div class="feed-label">CAM-01 · Pool deck</div>
-                <div class="feed-fps" id="fpsLabel">LIVE</div>
-            </div>
-            </div>
-            <div class="stats-row">
-            <div class="stat-card"><div class="stat-label">Detections today</div><div class="stat-value" id="statTotal">{{ total_today }}</div></div>
-            <div class="stat-card"><div class="stat-label">Active violations</div><div class="stat-value red" id="statActive">0</div></div>
-            <div class="stat-card"><div class="stat-label">Avg. confidence today</div><div class="stat-value green" id="statConf">{% if avg_conf_today != None %}{{ avg_conf_today }}%{% else %}—{% endif %}</div></div>
-            </div>
-        </div>
 
-        <div class="panel-right">
-            <div class="alerts-header">
-            <span class="alerts-title"><i class="ti ti-bell" aria-hidden="true" style="margin-right:4px"></i>Violation alerts</span>
-            <span style="font-size:11px;color:var(--color-text-tertiary)" id="alertCount">0</span>
+            <div class="panel-right">
+                <div class="alerts-header">
+                    <span class="alerts-title"><i class="ti ti-bell" aria-hidden="true" style="margin-right:4px"></i>Violation alerts</span>
+                    <span style="font-size:11px;color:var(--ink-3)" id="alertCount">0</span>
+                </div>
+                <div class="alerts-list" id="alertsList">
+                    <div class="no-violations-placeholder" style="text-align:center;padding:24px 12px;color:var(--ink-3);font-size:12px"><i class="ti ti-shield-check" style="font-size:24px;display:block;margin-bottom:6px" aria-hidden="true"></i>No violations detected</div>
+                </div>
+                <div class="log-section">
+                    <div class="log-title">Session info</div>
+                    <div class="log-row"><span class="log-label">Model</span><span class="log-val">{{ session_info.model_file }}</span></div>
+                    <div class="log-row"><span class="log-label">Backend</span><span class="log-val">Django {{ session_info.django_version }}</span></div>
+                    <div class="log-row"><span class="log-label">Video lib</span><span class="log-val">OpenCV {{ session_info.opencv_version }}</span></div>
+                    <div class="log-row"><span class="log-label">Classes</span><span class="log-val">{{ session_info.class_count }} rules</span></div>
+                    <div class="log-row"><span class="log-label">Pool hours</span><span class="log-val">{{ site.hours_label }}</span></div>
+                    <div class="log-row"><span class="log-label">Uptime</span><span class="log-val" id="uptime">00:00</span></div>
+                </div>
             </div>
-            <div class="alerts-list" id="alertsList">
-            <div class="no-violations-placeholder" style="text-align:center;padding:24px 12px;color:var(--color-text-tertiary);font-size:12px"><i class="ti ti-shield-check" style="font-size:24px;display:block;margin-bottom:6px" aria-hidden="true"></i>No violations detected</div>
-            </div>
-            <div class="log-section">
-            <div class="log-title">Session info</div>
-            <div class="log-row"><span class="log-label">Model</span><span class="log-val">{{ session_info.model_file }}</span></div>
-            <div class="log-row"><span class="log-label">Backend</span><span class="log-val">Django {{ session_info.django_version }}</span></div>
-            <div class="log-row"><span class="log-label">Video lib</span><span class="log-val">OpenCV {{ session_info.opencv_version }}</span></div>
-            <div class="log-row"><span class="log-label">Classes</span><span class="log-val">{{ session_info.class_count }} rules</span></div>
-            <div class="log-row"><span class="log-label">Uptime</span><span class="log-val" id="uptime">00:00</span></div>
-            </div>
-        </div>
         </div>
     </div>
-    </div>
+</div>
 
-    <script>
-        const CSRF = document.querySelector('meta[name="csrf-token"]').content;
+{{ violation_hex|json_script:"violation-hex" }}
+<script>
+    const CSRF = document.querySelector('meta[name="csrf-token"]').content;
+    const HEX = JSON.parse(document.getElementById('violation-hex').textContent);
+    const LOG_URL = "{% url 'violation_log' %}";
 
-        // ID of the last violation already in the DB when the page loaded.
-        // Polling only fetches violations created AFTER this point.
-        let pollingLastId = {{ last_violation_id }};
+    // Polling only fetches violations created after the newest one at page load.
+    let pollingLastId = {{ last_violation_id }};
+    let paused = false, alertCount = 0, confThreshold = {{ threshold_percent }};
+    const startTime = Date.now();
 
-        const liveFeed = document.getElementById('liveFeed');
-        const canvas = document.getElementById('overlayCanvas');
-        const ctx = canvas.getContext('2d');
-        let paused = false;
-        let alertCount = 0;
-        let startTime = Date.now();
-        let activeBoxes = [];
-        let confThreshold = 70;
-
-        document.getElementById('confSlider').addEventListener('input', function(){
-            confThreshold = parseInt(this.value);
-            document.getElementById('confVal').textContent = confThreshold + '%';
-        });
-
-        const VIOLATIONS = [
-            // Same classes as the trained model (dashboard/models.py ViolationIncident.TYPES).
-            {type:'Height-to-depth risk (staff review)', apiType:'danger_height',     icon:'ti-ruler-measure',  cls:'object',   color:'#3b82f6', labelColor:'#1e3a8a'},
-            {type:'Diving in restricted zone',           apiType:'diving',            icon:'ti-arrow-bar-down', cls:'dive',     color:'#ef4444', labelColor:'#7f1d1d'},
-            {type:'Improper attire',                     apiType:'improper_attire',   icon:'ti-shirt',          cls:'attire',   color:'#8b5cf6', labelColor:'#3b0764'},
-            {type:'Prohibited jumping',                  apiType:'jumping',           icon:'ti-run',            cls:'run',      color:'#f59e0b', labelColor:'#92400e'},
-            {type:'Missing wristband',                   apiType:'missing_wristband', icon:'ti-id-badge-2',     cls:'wristband',color:'#f59e0b', labelColor:'#92400e'},
-        ];
-
-        // Maps API type strings back to the VIOLATIONS format for incoming poll data
-        const API_VIOL_MAP = {};
-        VIOLATIONS.forEach(v => { API_VIOL_MAP[v.apiType] = v; });
-
-        function resizeCanvas(){
-            const r = canvas.parentElement.getBoundingClientRect();
-            canvas.width = r.width;
-            canvas.height = r.height;
-        }
-        resizeCanvas();
-        window.addEventListener('resize', resizeCanvas);
-
-        function showFeedOffline(){
-            document.getElementById('feedOffline').style.display = 'flex';
-        }
-        function hideFeedOffline(){
-            document.getElementById('feedOffline').style.display = 'none';
-        }
-
-        // Live camera first; if the server reports no camera, fall back to the demo recordings.
-        const demoGrid = document.getElementById('demoGrid');
-        const demoVideos = demoGrid ? Array.from(demoGrid.querySelectorAll('img')) : [];
-        let demoMode = false;
-
-        function startDemoMode(){
-            if(demoMode) return;
-            demoMode = true;
-            liveFeed.removeAttribute('src');
-            liveFeed.style.display = 'none';
-            hideFeedOffline();
-            document.getElementById('videoFeed').classList.add('demo-mode');
-            demoGrid.classList.add('active');
-            const badge = document.getElementById('feedModeBadge');
-            badge.classList.replace('badge-live', 'badge-demo');
-            badge.title = 'No live camera detected. Showing recorded demo footage.';
-            document.getElementById('feedModeText').textContent = 'Demo feed';
-            demoVideos.forEach(feed => {
-                feed.addEventListener('error', () => feed.parentElement.classList.add('failed'));
-                feed.src = feed.dataset.src;
+    // Admins: moving the slider saves the threshold for every camera (applied within ~15 s).
+    const confSaved = document.getElementById('confSaved');
+    document.getElementById('confSlider').addEventListener('change', async function(){
+        confSaved.textContent = 'Saving…';
+        try {
+            const res = await fetch("{% url 'threshold_api' %}", {
+                method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+                body: JSON.stringify({percent: parseInt(this.value)}),
             });
-            layoutDemoGrid();
-            new ResizeObserver(layoutDemoGrid).observe(demoGrid);
-            resizeCanvas();
-        }
+            confSaved.textContent = res.ok ? 'Saved ✓' : 'Not saved';
+        } catch(e) { confSaved.textContent = 'Not saved'; }
+        setTimeout(() => { confSaved.textContent = ''; }, 2500);
+    });
+    document.getElementById('confSlider').addEventListener('input', function(){
+        confThreshold = parseInt(this.value);
+        document.getElementById('confVal').textContent = confThreshold + '%';
+    });
 
-        // Size the demo tiles as large as possible while keeping the video's landscape shape:
-        // try every column count and keep the one that gives the widest tile.
-        const DEMO_ASPECT = 16 / 9;
-        function layoutDemoGrid(){
-            if(!demoGrid) return;
-            const style = getComputedStyle(demoGrid);
-            const gap = parseFloat(style.columnGap) || 0;
-            const W = demoGrid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-            const H = demoGrid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-            const focused = demoGrid.classList.contains('focused');
-            const n = focused ? 1 : demoVideos.length;
-            if(W <= 0 || H <= 0 || !n) return;
-            let best = {cols: 1, w: 0};
-            for(let cols = 1; cols <= n; cols++){
-                const rows = Math.ceil(n / cols);
-                const w = Math.min((W - gap * (cols - 1)) / cols,
-                                   (H - gap * (rows - 1)) / rows * DEMO_ASPECT);
-                if(w > best.w) best = {cols, w};
-            }
-            const w = Math.floor(best.w);
-            demoGrid.style.setProperty('--demo-cols', best.cols);
-            demoGrid.style.setProperty('--demo-tile-w', w + 'px');
-            demoGrid.style.setProperty('--demo-tile-h', Math.floor(w / DEMO_ASPECT) + 'px');
-        }
+    // Same classes as the trained model; colours match the boxes drawn on the video.
+    const VIOLATIONS = [
+        {type:'Height-to-depth risk (staff review)', apiType:'danger_height',     icon:'ti-ruler-measure'},
+        {type:'Diving in restricted zone',           apiType:'diving',            icon:'ti-arrow-bar-down'},
+        {type:'Improper attire',                     apiType:'improper_attire',   icon:'ti-shirt'},
+        {type:'Prohibited jumping',                  apiType:'jumping',           icon:'ti-run'},
+        {type:'Missing wristband',                   apiType:'missing_wristband', icon:'ti-id-badge-2'},
+    ];
+    const API_VIOL_MAP = {};
+    VIOLATIONS.forEach(v => { v.color = HEX[v.apiType]; API_VIOL_MAP[v.apiType] = v; });
 
+    // ---- camera grid -------------------------------------------------------
+    const camGrid = document.getElementById('camGrid');
+    const tiles = camGrid ? Array.from(camGrid.querySelectorAll('.cam-tile')) : [];
+    const ASPECT = 16 / 9;
+
+    function layoutGrid(){
+        if(!camGrid) return;
+        const style = getComputedStyle(camGrid);
+        const gap = parseFloat(style.columnGap) || 0;
+        const W = camGrid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const H = camGrid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const n = camGrid.classList.contains('focused') ? 1 : tiles.length;
+        if(W <= 0 || H <= 0 || !n) return;
+        let best = {cols: 1, w: 0};
+        for(let cols = 1; cols <= n; cols++){
+            const rows = Math.ceil(n / cols);
+            const w = Math.min((W - gap * (cols - 1)) / cols, (H - gap * (rows - 1)) / rows * ASPECT);
+            if(w > best.w) best = {cols, w};
+        }
+        const w = Math.floor(best.w);
+        camGrid.style.setProperty('--cols', best.cols);
+        camGrid.style.setProperty('--tile-w', w + 'px');
+        camGrid.style.setProperty('--tile-h', Math.floor(w / ASPECT) + 'px');
+    }
+
+    tiles.forEach(tile => {
+        const img = tile.querySelector('img');
+        img.addEventListener('error', () => tile.classList.add('failed'));
+        img.addEventListener('load', () => tile.classList.remove('failed'));
+        img.src = img.dataset.src;
         // Click a camera to fill the video area with it; click again to go back to the grid.
-        demoGrid && demoGrid.querySelectorAll('.demo-tile').forEach(tile => {
-            tile.addEventListener('click', () => {
-                const enlarge = !tile.classList.contains('focus');
-                demoGrid.querySelectorAll('.demo-tile').forEach(t => t.classList.remove('focus'));
-                demoGrid.classList.toggle('focused', enlarge);
-                if(enlarge) tile.classList.add('focus');
-                tile.querySelector('.demo-tile-hint').textContent = enlarge ? 'Click to go back' : 'Click to enlarge';
-                layoutDemoGrid();
-            });
+        tile.addEventListener('click', () => {
+            const enlarge = !tile.classList.contains('focus');
+            tiles.forEach(t => t.classList.remove('focus'));
+            camGrid.classList.toggle('focused', enlarge);
+            if(enlarge) tile.classList.add('focus');
+            tile.querySelector('.tile-hint').textContent = enlarge ? 'Click to go back' : 'Click to enlarge';
+            layoutGrid();
         });
+    });
+    if(camGrid){ layoutGrid(); new ResizeObserver(layoutGrid).observe(camGrid); }
 
-        liveFeed.addEventListener('load', hideFeedOffline);
-        liveFeed.addEventListener('error', () => {
-            if(demoVideos.length) startDemoMode();
-            else showFeedOffline();
-        });
-        liveFeed.src = liveFeed.dataset.src;
+    // ---- alerts ------------------------------------------------------------
+    function addAlert(viol, conf, cameraId, timestamp, incidentId, hasScreenshot){
+        if(paused) return;
+        alertCount++;
+        document.getElementById('alertCount').textContent = alertCount;
+        const list = document.getElementById('alertsList');
+        const placeholder = list.querySelector('.no-violations-placeholder');
+        if(placeholder) placeholder.remove();
 
-        function drawDetectionBox(box){
-            const alpha = box.life / box.maxLife;
-            ctx.strokeStyle = box.violation.color;
-            ctx.lineWidth = 2;
-            ctx.globalAlpha = alpha;
-            ctx.strokeRect(box.x, box.y, box.w, box.h);
-            const lw = ctx.measureText(box.label).width + 10;
-            ctx.fillStyle = box.violation.color;
-            ctx.fillRect(box.x, box.y-18, lw, 18);
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 10px var(--font-sans)';
-            ctx.fillText(box.label, box.x+5, box.y-5);
-            const cw = ctx.measureText(box.confStr).width+8;
-            ctx.fillStyle='rgba(0,0,0,0.7)';
-            ctx.fillRect(box.x+box.w-cw, box.y, cw, 16);
-            ctx.fillStyle='#fff';
-            ctx.font='10px var(--font-mono)';
-            ctx.fillText(box.confStr, box.x+box.w-cw+4, box.y+12);
-            ctx.globalAlpha=1;
-            box.life--;
-        }
+        const now = new Date();
+        const ts = timestamp || [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2,'0')).join(':');
+        const item = document.createElement('div');
+        item.className = 'alert-item';
+        item.style.borderLeftColor = viol.color;
+        item.innerHTML = `<div class="alert-icon" style="background:${viol.color}"><i class="ti ${viol.icon}" aria-hidden="true"></i></div>
+            <div class="alert-body">
+            <div class="alert-type"></div>
+            <div class="alert-time"></div>
+            <div class="alert-conf">Confidence: ${Number(conf)}%</div>
+            ${incidentId ? `<div class="alert-links">${hasScreenshot ? `<a href="/violations/${Number(incidentId)}/screenshot/" target="_blank" rel="noopener">Screenshot</a> · ` : ''}<a href="${LOG_URL}?status=pending">Review</a></div>` : ''}
+            </div>`;
+        item.querySelector('.alert-type').textContent = viol.type;
+        item.querySelector('.alert-time').textContent = `${ts} · ${cameraId || 'CAM-01'}`;
+        list.insertBefore(item, list.firstChild);
+        if(list.children.length > 20) list.removeChild(list.lastChild);
+    }
 
-        // Spawn a detection box at a random canvas position (used for API-sourced violations)
-        function spawnBoxDirect(viol, conf){
-            if(paused) return;
-            const W = canvas.width, H = canvas.height;
-            const x = 60 + Math.random() * (W - 180);
-            const y = 30 + Math.random() * (H - 110);
-            activeBoxes.push({
-                x, y, w:44, h:72,
-                violation:viol, life:90, maxLife:90,
-                label:viol.type, confStr:conf+'%', conf,
+    function clearAlerts(){
+        alertCount = 0;
+        document.getElementById('alertCount').textContent = '0';
+        document.getElementById('alertsList').innerHTML = '<div class="no-violations-placeholder" style="text-align:center;padding:24px 12px;color:var(--ink-3);font-size:12px"><i class="ti ti-shield-check" style="font-size:24px;display:block;margin-bottom:6px" aria-hidden="true"></i>No violations detected</div>';
+    }
+
+    // Records a test violation in the database (refused while the pool is closed).
+    async function forceViolation(){
+        const viol = VIOLATIONS[Math.floor(Math.random() * VIOLATIONS.length)];
+        const conf = Math.floor(confThreshold + Math.random() * (98 - confThreshold));
+        try {
+            const res = await fetch('/api/violations/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+                body: JSON.stringify({type: viol.apiType, confidence: conf / 100, camera_id: 'CAM-01'}),
             });
-            document.getElementById('statActive').textContent = activeBoxes.length;
-        }
+            const data = await res.json();
+            if(res.status === 409){ alert(data.error); return; }
+            if(data.id > pollingLastId) pollingLastId = data.id;
+            addAlert(viol, conf, 'CAM-01', null, data.id, false);
+        } catch(e) {}
+    }
 
-        const LOG_URL = "{% url 'violation_log' %}";
-        function addAlert(viol, conf, cameraId, timestamp, incidentId, hasScreenshot){
-            alertCount++;
-            document.getElementById('alertCount').textContent = alertCount;
-            document.getElementById('sideAlertCount').textContent = alertCount;
+    function togglePause(){
+        paused = !paused;
+        document.getElementById('pauseBtn').classList.toggle('active', paused);
+        document.getElementById('pauseIcon').className = 'ti ' + (paused ? 'ti-player-play' : 'ti-player-pause');
+        document.getElementById('pauseLabel').textContent = paused ? 'Resume alerts' : 'Pause alerts';
+    }
 
-            const list = document.getElementById('alertsList');
-            const placeholder = list.querySelector('.no-violations-placeholder');
-            if(placeholder) placeholder.remove();
+    function setPoolOpen(open){
+        document.getElementById('videoFeed').classList.toggle('closed', !open);
+        const badge = document.getElementById('poolBadge');
+        badge.className = 'badge ' + (open ? 'badge-live' : 'badge-closed');
+        document.getElementById('poolBadgeText').textContent = open ? 'Pool open' : 'Pool closed';
+        document.getElementById('statusDot').style.background = open ? '#22c55e' : '#ef4444';
+        document.getElementById('statusText').textContent = open ? 'YOLOv8 running' : 'Pool closed · detection paused';
+        document.querySelectorAll('.feed-tag').forEach(tag => {
+            tag.classList.toggle('closed', !open);
+            if(!open) tag.textContent = 'CLOSED';
+            else if(tag.textContent === 'CLOSED') tag.textContent = 'LIVE';
+        });
+    }
 
-            const now = new Date();
-            const ts = timestamp || now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
-            const item = document.createElement('div');
-            item.className = 'alert-item';
-            item.innerHTML = `<div class="alert-icon ${viol.cls}"><i class="ti ${viol.icon}" aria-hidden="true"></i></div>
-                <div class="alert-body">
-                <div class="alert-type">${viol.type}</div>
-                <div class="alert-time">${ts} · ${cameraId || 'CAM-01'}</div>
-                <div class="alert-conf">Confidence: ${conf}%</div>
-                ${incidentId ? `<div class="alert-links">${hasScreenshot ? `<a href="/violations/${incidentId}/screenshot/" target="_blank" rel="noopener">Screenshot</a> · ` : ''}<a href="${LOG_URL}?status=pending">Review in log</a></div>` : ''}
-                </div>`;
-            list.insertBefore(item, list.firstChild);
-            if(list.children.length>10) list.removeChild(list.lastChild);
-            document.getElementById('statActive').textContent = activeBoxes.length;
-        }
-
-        function clearViolations(){
-            activeBoxes=[];
-            document.getElementById('statActive').textContent='0';
-        }
-
-        // Triggers a violation on the overlay AND saves it to the Django database
-        async function forceViolation(){
-            if(paused) return;
-            const viol = VIOLATIONS[Math.floor(Math.random()*VIOLATIONS.length)];
-            const conf = Math.floor(confThreshold + Math.random()*(98-confThreshold));
-            spawnBoxDirect(viol, conf);
-            addAlert(viol, conf);
-            try {
-                const res = await fetch('/api/violations/', {
-                    method: 'POST',
-                    headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
-                    body: JSON.stringify({type:viol.apiType, confidence:conf/100, camera_id:'CAM-01'}),
-                });
-                const data = await res.json();
-                // Advance the polling cursor past this manually-triggered ID so polling won't duplicate it
-                if(data.id > pollingLastId) pollingLastId = data.id;
-            } catch(e) {}
-        }
-
-        function togglePause(){
-            paused=!paused;
-            document.getElementById('pauseBtn').classList.toggle('active',paused);
-            document.getElementById('pauseIcon').className='ti '+(paused?'ti-player-play':'ti-player-pause');
-            document.getElementById('pauseLabel').textContent=paused?'Resume':'Pause';
-            document.getElementById('statusDot').style.background=paused?'#f59e0b':'#22c55e';
-            document.getElementById('statusText').textContent=paused?'Paused':'YOLOv8 running';
-        }
-
-        // Polls the Django API every 2 seconds for new violations from the detection script
-        async function pollViolations(){
-            try {
-                const res = await fetch('/api/violations/?since_id=' + pollingLastId);
-                const data = await res.json();
-                if(data.violations && data.violations.length > 0){
-                    data.violations.forEach(v => {
-                        if(v.id > pollingLastId) pollingLastId = v.id;
-                        const viol = API_VIOL_MAP[v.type]
-                            || {type: v.label, icon: 'ti-alert-triangle', cls: 'dive', color: '#ef4444'};
-                        const conf = Math.round(v.confidence * 100);
-                        addAlert(viol, conf, v.camera_id, v.timestamp, v.id, v.has_screenshot);
-                        // Demo feeds already show the model's real boxes, so skip the placeholder box.
-                        if(!demoMode) spawnBoxDirect(viol, conf);
-                    });
-                }
-                // Server is authoritative for the "Detections today" counter
-                if(data.total !== undefined){
-                    document.getElementById('statTotal').textContent = data.total;
-                    document.getElementById('topAlertBadge').textContent = data.total + ' alert' + (data.total===1?'':'s') + ' today';
-                }
-                if(data.avg_confidence_today !== undefined){
-                    document.getElementById('statConf').textContent =
-                        data.avg_confidence_today === null ? '—' : data.avg_confidence_today + '%';
-                }
-            } catch(e) {}
-        }
-
-        function loop(){
-            if(!paused){
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                activeBoxes = activeBoxes.filter(b=>b.life>0);
-                activeBoxes.forEach(b=>drawDetectionBox(b));
-                document.getElementById('statActive').textContent = activeBoxes.length;
-
-                const elapsed = Math.floor((Date.now()-startTime)/1000);
-                const mm=String(Math.floor(elapsed/60)).padStart(2,'0');
-                const ss=String(elapsed%60).padStart(2,'0');
-                document.getElementById('uptime').textContent=mm+':'+ss;
+    // Polls the server every 2 seconds for new violations and the pool's open/closed state.
+    async function pollViolations(){
+        try {
+            const res = await fetch('/api/violations/?since_id=' + pollingLastId);
+            const data = await res.json();
+            (data.violations || []).forEach(v => {
+                if(v.id > pollingLastId) pollingLastId = v.id;
+                const viol = API_VIOL_MAP[v.type] || {type: v.label, icon: 'ti-alert-triangle', color: '#ef4444'};
+                addAlert(viol, Math.round(v.confidence * 100), v.camera_id, v.timestamp, v.id, v.has_screenshot);
+            });
+            if(data.total !== undefined){
+                document.getElementById('statTotal').textContent = data.total;
+                document.getElementById('topAlertBadge').textContent = data.total + ' alert' + (data.total === 1 ? '' : 's') + ' today';
             }
-            requestAnimationFrame(loop);
-        }
+            if(data.avg_confidence_today !== undefined){
+                document.getElementById('statConf').textContent = data.avg_confidence_today === null ? '—' : data.avg_confidence_today + '%';
+            }
+            if(data.pending !== undefined){
+                document.getElementById('statPending').textContent = data.pending;
+                document.getElementById('pendingNav').textContent = data.pending;
+            }
+            if(data.pool_open !== undefined) setPoolOpen(data.pool_open);
+        } catch(e) {}
+    }
 
-        loop();
-        pollViolations();
-        setInterval(pollViolations, 2000);
-    </script>
+    setInterval(() => {
+        const s = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('uptime').textContent = String(Math.floor(s / 60)).padStart(2,'0') + ':' + String(s % 60).padStart(2,'0');
+    }, 1000);
+    pollViolations();
+    setInterval(pollViolations, 2000);
+</script>
 </body>
 </html>

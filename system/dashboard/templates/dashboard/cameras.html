@@ -1,0 +1,108 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Cameras{% endblock %}
+{% block style %}
+    .layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+    .panel h2{display:flex;align-items:center;gap:8px}
+    .panel h2 i{color:var(--sky-600)}
+    .check{display:flex;align-items:center;gap:8px;font-weight:600}
+    .check input{width:auto;margin:0}
+    .cam-list{display:grid;gap:10px}
+    .cam{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+    .cam.off{background:#f8fafc}
+    .cam-row{display:flex;align-items:center;gap:14px;padding:14px 16px}
+    .cam-code{flex:none;padding:6px 9px;border-radius:8px;background:var(--sky-100);color:var(--sky-900);font-family:Consolas,monospace;font-size:13px;font-weight:700}
+    .cam.off .cam-code{background:#e2e8f0;color:#475569}
+    .cam-main{flex:1;min-width:0}
+    .cam-main b{display:block;font-size:14px}
+    .cam-main span{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pill{padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+    .pill.on{background:var(--ok-bg);color:#166534}.pill.off{background:#e2e8f0;color:#475569}
+    .kind{font-size:11px;color:var(--muted);white-space:nowrap}
+    .cam-actions{display:flex;gap:6px}
+    .cam-actions form{margin:0}
+    .cam details{border-top:1px solid var(--line)}
+    .cam details summary{padding:9px 16px;font-size:12px;font-weight:600;color:var(--sky-700);cursor:pointer}
+    .cam details form{padding:0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+    .cam details .wide{grid-column:1/-1}
+    .empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:12px}
+    .tip{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--sky-50);color:var(--sky-900);font-size:12px;line-height:1.5}
+    .tip code{background:#fff;padding:1px 5px;border-radius:4px}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}}
+{% endblock %}
+{% block content %}
+    <div class="heading">
+        <div>
+            <h1>Cameras</h1>
+            <p class="subtitle">Each enabled camera gets its own tile on the live dashboard and its own detector. Add a camera for every pool area you want monitored.</p>
+        </div>
+    </div>
+    <datalist id="videoFiles">{% for f in video_files %}<option value="{{ f }}">{% endfor %}<option value="0"><option value="rtsp://"></datalist>
+
+    <div class="layout">
+        <section class="panel">
+            <h2><i class="ti ti-circle-plus" aria-hidden="true"></i>Add a camera</h2>
+            <form method="post">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                <label for="{{ form.name.id_for_label }}">Camera name</label>{{ form.name }}{{ form.name.errors }}
+                <label for="{{ form.pool_area.id_for_label }}">Pool area</label>{{ form.pool_area }}{{ form.pool_area.errors }}
+                <span class="helptext">e.g. Main pool, Kiddie pool, Infinity pool deck</span>
+                <label for="{{ form.source.id_for_label }}">{{ form.source.label }}</label>{{ form.source }}{{ form.source.errors }}
+                <span class="helptext">{{ form.source.help_text }}</span>
+                <label class="check" style="margin-top:14px">{{ form.enabled }} Show on the dashboard and run detection</label>
+                <div style="margin-top:16px"><button class="primary" type="submit"><i class="ti ti-plus" aria-hidden="true"></i>Add camera</button></div>
+            </form>
+            <div class="tip">
+                <b>Examples</b><br>
+                Webcam: <code>0</code><br>
+                IP camera: <code>rtsp://user:pass@192.168.1.20:554/stream1</code><br>
+                Recording: {% if video_files %}<code>{{ video_files.0 }}</code>{% else %}<code>demo.mp4</code>{% endif %}
+            </div>
+        </section>
+
+        <section>
+            <h2>{{ cameras|length }} camera{{ cameras|length|pluralize }}</h2>
+            {% if cameras %}
+            <div class="cam-list">
+                {% for cam in cameras %}
+                <article class="cam{% if not cam.enabled %} off{% endif %}">
+                    <div class="cam-row">
+                        <span class="cam-code">{{ cam.code }}</span>
+                        <div class="cam-main">
+                            <b>{{ cam.name }}{% if cam.pool_area %} · <span style="display:inline;font-weight:500;color:var(--muted)">{{ cam.pool_area }}</span>{% endif %}</b>
+                            <span title="{{ cam.source }}">{{ cam.source }}</span>
+                        </div>
+                        <span class="kind">{{ cam.source_kind }}</span>
+                        <span class="pill {% if cam.enabled %}on{% else %}off{% endif %}">{% if cam.enabled %}Monitoring{% else %}Disabled{% endif %}</span>
+                        <div class="cam-actions">
+                            <form method="post" action="{% url 'edit_camera' cam.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="name" value="{{ cam.name }}"><input type="hidden" name="pool_area" value="{{ cam.pool_area }}"><input type="hidden" name="source" value="{{ cam.source }}">
+                                {% if not cam.enabled %}<input type="hidden" name="enabled" value="on">{% endif %}
+                                <button type="submit" title="{% if cam.enabled %}Disable{% else %}Enable{% endif %} this camera"><i class="ti {% if cam.enabled %}ti-player-pause{% else %}ti-player-play{% endif %}" aria-hidden="true"></i>{% if cam.enabled %}Disable{% else %}Enable{% endif %}</button>
+                            </form>
+                            <form method="post" action="{% url 'delete_camera' cam.id %}" onsubmit="return confirm('Remove {{ cam.code|escapejs }} · {{ cam.name|escapejs }}? Its past violations stay in the log.')">
+                                {% csrf_token %}<button type="submit" class="danger" aria-label="Remove {{ cam.code }}"><i class="ti ti-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                    <details>
+                        <summary>Edit</summary>
+                        <form method="post" action="{% url 'edit_camera' cam.id %}">
+                            {% csrf_token %}
+                            <div><label for="name-{{ cam.id }}">Camera name</label><input type="text" id="name-{{ cam.id }}" name="name" value="{{ cam.name }}" maxlength="100" required></div>
+                            <div><label for="area-{{ cam.id }}">Pool area</label><input type="text" id="area-{{ cam.id }}" name="pool_area" value="{{ cam.pool_area }}" maxlength="100"></div>
+                            <div class="wide"><label for="src-{{ cam.id }}">Video source</label><input type="text" id="src-{{ cam.id }}" name="source" value="{{ cam.source }}" maxlength="500" list="videoFiles" required></div>
+                            <label class="check wide">{% if cam.enabled %}<input type="checkbox" name="enabled" checked>{% else %}<input type="checkbox" name="enabled">{% endif %} Enabled</label>
+                            <div class="wide" style="margin-top:10px"><button class="primary" type="submit">Save changes</button></div>
+                        </form>
+                    </details>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty"><i class="ti ti-device-cctv-off" style="font-size:28px;display:block;margin-bottom:6px" aria-hidden="true"></i>No cameras yet. Add the first one on the left.</div>
+            {% endif %}
+        </section>
+    </div>
+{% endblock %}

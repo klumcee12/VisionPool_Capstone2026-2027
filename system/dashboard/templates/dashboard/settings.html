@@ -1,0 +1,142 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Resort settings{% endblock %}
+{% block style %}
+    .layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+    .stack{display:grid;gap:16px}
+    .panel h2{display:flex;align-items:center;gap:8px}
+    .panel h2 i{color:var(--sky-600);font-size:18px}
+    .panel .lead{margin:-6px 0 6px;color:var(--muted);font-size:13px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+    .actions{margin-top:16px;display:flex;gap:8px;align-items:center}
+    .logo-now{display:flex;align-items:center;gap:12px;margin-top:6px;padding:10px;border:1px dashed var(--line-2);border-radius:10px}
+    .logo-now img{width:56px;height:56px;object-fit:contain;border-radius:10px;background:var(--sky-50)}
+    .logo-now label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;font-size:12px}
+    .days{display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+    .days label{display:flex;align-items:center;gap:5px;margin:0;padding:7px 10px;border:1px solid var(--line-2);border-radius:8px;font-weight:500;cursor:pointer}
+    .days input{margin:0}
+    .days ul{display:contents}
+    .status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600}
+    .status.open{background:var(--ok-bg);color:#166534}.status.closed{background:var(--bad-bg);color:#991b1b}
+    .check{display:flex;align-items:center;gap:8px;font-weight:600}
+    .check input{width:auto;margin:0}
+    input[type=color]{width:64px;height:38px;padding:2px;border:1px solid var(--line-2);border-radius:8px;background:#fff;cursor:pointer}
+    .swatch-row{display:flex;align-items:center;gap:10px}
+    .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+    .photo{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#f1f5f9}
+    .photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+    .photo .cap{padding:6px 8px;font-size:12px;color:var(--ink-2);min-height:28px}
+    .photo form{position:absolute;top:6px;right:6px;margin:0}
+    .photo button{padding:4px 7px;font-size:12px;background:#ffffffe6}
+    .preview-link{font-size:13px;font-weight:600;text-decoration:none}
+    @media(max-width:980px){.layout{grid-template-columns:1fr}}
+{% endblock %}
+{% block content %}
+    <div class="heading">
+        <div>
+            <h1>Resort settings</h1>
+            <p class="subtitle">What guests see on the sign-in page, when the pool is open, and how staff are recognised by the cameras.</p>
+        </div>
+        <a class="button" href="{% url 'login' %}?preview=1" target="_blank" rel="noopener" title="Opens the public page. You are signed in, so you'll be sent back to the dashboard — use a private window to see it as guests do."><i class="ti ti-external-link" aria-hidden="true"></i>Open sign-in page</a>
+    </div>
+
+    <div class="layout">
+        <div class="stack">
+            <section class="panel" id="profile">
+                <h2><i class="ti ti-building-cottage" aria-hidden="true"></i>Resort profile &amp; availability</h2>
+                <p class="lead">Shown on the sign-in page showcase.</p>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}<input type="hidden" name="section" value="profile">
+                    {% with f=profile_form %}
+                    {{ f.non_field_errors }}
+                    <label for="{{ f.resort_name.id_for_label }}">Resort name</label>{{ f.resort_name }}{{ f.resort_name.errors }}
+                    <label for="{{ f.tagline.id_for_label }}">Tagline</label>{{ f.tagline }}{{ f.tagline.errors }}
+                    <label for="{{ f.address.id_for_label }}">Address</label>{{ f.address }}{{ f.address.errors }}
+                    <div class="row2">
+                        <div><label for="{{ f.contact_phone.id_for_label }}">Contact phone</label>{{ f.contact_phone }}{{ f.contact_phone.errors }}</div>
+                        <div><label for="{{ f.contact_email.id_for_label }}">Contact email</label>{{ f.contact_email }}{{ f.contact_email.errors }}</div>
+                    </div>
+                    <label for="{{ f.about.id_for_label }}">About the resort</label>{{ f.about }}{{ f.about.errors }}
+                    <label for="{{ f.logo.id_for_label }}">Logo</label>
+                    <input type="file" name="{{ f.logo.html_name }}" id="{{ f.logo.id_for_label }}" accept="image/*">
+                    {{ f.logo.errors }}
+                    {% if site.logo %}
+                    <div class="logo-now"><img src="{{ site.logo.url }}" alt="Current logo"><label>{{ f.remove_logo }} Remove the current logo</label></div>
+                    {% endif %}
+                    <div class="row2">
+                        <div><label for="{{ f.availability_status.id_for_label }}">Availability</label>{{ f.availability_status }}{{ f.availability_status.errors }}</div>
+                        <div><label for="{{ f.availability_note.id_for_label }}">Availability note</label>{{ f.availability_note }}{{ f.availability_note.errors }}</div>
+                    </div>
+                    <span class="helptext">{{ f.availability_note.help_text }}</span>
+                    {% endwith %}
+                    <div class="actions"><button class="primary" type="submit">Save profile</button></div>
+                </form>
+            </section>
+
+            <section class="panel" id="photos">
+                <h2><i class="ti ti-photo" aria-hidden="true"></i>Resort photos</h2>
+                <p class="lead">The first photo is the large banner; all photos rotate there and appear in the gallery. JPG or PNG, up to 8 MB.</p>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}<input type="hidden" name="section" value="photo">
+                    {% with f=photo_form %}
+                    <div class="row2">
+                        <div><label for="{{ f.image.id_for_label }}">Photo</label><input type="file" name="{{ f.image.html_name }}" id="{{ f.image.id_for_label }}" accept="image/*" required>{{ f.image.errors }}</div>
+                        <div><label for="{{ f.caption.id_for_label }}">Caption</label>{{ f.caption }}{{ f.caption.errors }}</div>
+                    </div>
+                    {% endwith %}
+                    <div class="actions"><button class="primary" type="submit"><i class="ti ti-upload" aria-hidden="true"></i>Add photo</button></div>
+                </form>
+                {% if photos %}
+                <div class="photos">
+                    {% for photo in photos %}
+                    <div class="photo">
+                        <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:'Resort photo' }}">
+                        <div class="cap">{% if forloop.first %}<b>Banner · </b>{% endif %}{{ photo.caption|default:"No caption" }}</div>
+                        <form method="post" action="{% url 'delete_photo' photo.id %}" onsubmit="return confirm('Remove this photo from the sign-in page?')">{% csrf_token %}<button type="submit" class="danger" aria-label="Remove photo"><i class="ti ti-trash" aria-hidden="true"></i></button></form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="muted" style="font-size:13px;margin-top:12px">No photos yet. Until you add some, the sign-in banner shows a plain blue background.</p>
+                {% endif %}
+            </section>
+        </div>
+
+        <div class="stack">
+            <section class="panel" id="hours">
+                <h2><i class="ti ti-clock" aria-hidden="true"></i>Operating hours</h2>
+                <p class="lead">Outside these hours the cameras pause detection and <b>no violations are recorded</b>.
+                    Right now: <span class="status {% if open_now %}open{% else %}closed{% endif %}">{% if open_now %}Open{% else %}Closed{% endif %}</span></p>
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="section" value="hours">
+                    {% with f=hours_form %}
+                    {{ f.non_field_errors }}
+                    <div class="row2">
+                        <div><label for="{{ f.opening_time.id_for_label }}">Opens</label>{{ f.opening_time }}{{ f.opening_time.errors }}</div>
+                        <div><label for="{{ f.closing_time.id_for_label }}">Closes</label>{{ f.closing_time }}{{ f.closing_time.errors }}</div>
+                    </div>
+                    <span class="helptext">{{ f.closing_time.help_text }}</span>
+                    <label>Open days</label>
+                    <div class="days">{% for box in f.days %}<label for="{{ box.id_for_label }}">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}</div>
+                    {{ f.days.errors }}
+                    {% endwith %}
+                    <div class="actions"><button class="primary" type="submit">Save hours</button></div>
+                </form>
+            </section>
+
+            <section class="panel" id="staff">
+                <h2><i class="ti ti-shirt" aria-hidden="true"></i>Staff uniform</h2>
+                <p class="lead">When on, anyone whose shirt is mostly the uniform colour is tagged <b>STAFF</b> (grey box) and never flagged. Pick the colour as it looks on camera.</p>
+                <form method="post">
+                    {% csrf_token %}<input type="hidden" name="section" value="staff">
+                    {% with f=staff_form %}
+                    <label class="check">{{ f.ignore_staff }} {{ f.ignore_staff.label }}</label>
+                    <label for="{{ f.staff_uniform_color.id_for_label }}">{{ f.staff_uniform_color.label }}</label>
+                    <div class="swatch-row">{{ f.staff_uniform_color }}<span class="helptext" style="margin:0">Works best with a strong, distinct colour that guests rarely wear (e.g. bright orange, royal blue). White or black uniforms are matched by brightness.</span></div>
+                    {{ f.staff_uniform_color.errors }}
+                    {% endwith %}
+                    <div class="actions"><button class="primary" type="submit">Save</button></div>
+                </form>
+            </section>
+        </div>
+    </div>
+{% endblock %}

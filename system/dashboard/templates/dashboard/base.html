@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}VisionPool{% endblock %} · {{ site.resort_name|default:"VisionPool" }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+    <style>
+        :root{
+            --sky-50:#f0f9ff;--sky-100:#e0f2fe;--sky-200:#bae6fd;--sky-300:#7dd3fc;--sky-500:#0ea5e9;--sky-600:#0284c7;--sky-700:#0369a1;--sky-900:#0c4a6e;
+            --ink:#0f172a;--ink-2:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--line-2:#cbd5e1;--bg:#f5f9fc;--card:#fff;
+            --ok:#16a34a;--ok-bg:#dcfce7;--warn:#a16207;--warn-bg:#fef9c3;--bad:#b91c1c;--bad-bg:#fee2e2;
+        }
+        *{box-sizing:border-box}
+        body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",sans-serif}
+        a{color:var(--sky-700)}
+        .topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 24px;background:#fff;border-bottom:1px solid var(--line)}
+        .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+        .brand img{width:34px;height:34px;object-fit:contain;border-radius:8px}
+        .brand .mark{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:var(--sky-100);color:var(--sky-600);font-size:19px}
+        .brand b{display:block;font-size:15px}
+        .brand small{display:block;font-size:11px;color:var(--muted)}
+        nav.main{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+        nav.main a{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:8px;color:#475569;text-decoration:none;font-size:13px;font-weight:600}
+        nav.main a i{font-size:16px}
+        nav.main a:hover,nav.main a.active{background:var(--sky-100);color:var(--sky-700)}
+        .who{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+        .who form{margin:0}
+        .role-chip{padding:3px 8px;border-radius:20px;background:var(--sky-100);color:var(--sky-700);font-weight:600;font-size:11px}
+        button,.button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:8px;background:#fff;color:var(--ink-2);padding:8px 11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+        button:hover,.button:hover{background:#f1f5f9}
+        .primary{border-color:var(--sky-600);background:var(--sky-600);color:#fff}
+        .primary:hover{background:var(--sky-700)}
+        .danger{border-color:#fecaca;color:var(--bad)}
+        .danger:hover{background:#fef2f2}
+        main{max-width:1320px;margin:0 auto;padding:28px 24px 48px}
+        .heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:20px;flex-wrap:wrap}
+        h1{margin:0;font-size:25px}
+        h2{margin:0 0 14px;font-size:15px}
+        .subtitle{margin:6px 0 0;color:var(--muted);font-size:14px;max-width:760px}
+        .card,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px #0f172a0a}
+        .panel{padding:20px}
+        .message{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:var(--ok-bg);color:#166534;font-size:13px}
+        .message.error{background:var(--bad-bg);color:#991b1b}
+        .muted{color:var(--muted)}
+        .table-wrap{overflow-x:auto}
+        table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+        th{padding:10px 12px;background:var(--sky-50);color:var(--sky-900);font-size:11px;font-weight:700;letter-spacing:.045em;text-transform:uppercase;white-space:nowrap}
+        td{padding:11px 12px;border-top:1px solid #eef2f7;vertical-align:top}
+        tbody tr:hover{background:#fafdff}
+        label{display:block;margin:12px 0 5px;font-size:13px;font-weight:600}
+        input[type=text],input[type=email],input[type=password],input[type=time],input[type=search],input[type=tel],input[type=url],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line-2);border-radius:8px;font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+        input:focus,select:focus,textarea:focus{outline:2px solid var(--sky-300);border-color:var(--sky-600)}
+        .helptext{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.4}
+        .errorlist{margin:6px 0 0;padding-left:18px;color:var(--bad);font-size:12px}
+        @media(max-width:900px){.topbar{flex-direction:column;align-items:flex-start;padding:12px 14px}main{padding:22px 14px}}
+        {% block style %}{% endblock %}
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="{% url 'dashboard' %}">
+            {% if site.logo %}<img src="{{ site.logo.url }}" alt="">{% else %}<span class="mark"><i class="ti ti-eye" aria-hidden="true"></i></span>{% endif %}
+            <span><b>{{ site.resort_name|default:"VisionPool" }}</b><small>VisionPool compliance monitor</small></span>
+        </a>
+        <nav class="main" aria-label="Main navigation">
+            {% with active=request.resolver_match.url_name %}
+            <a href="{% url 'dashboard' %}"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Live view</a>
+            <a href="{% url 'violation_log' %}" class="{% if active == 'violation_log' %}active{% endif %}"><i class="ti ti-clipboard-check" aria-hidden="true"></i>Violation review</a>
+            {% if is_pool_admin %}
+            <a href="{% url 'analytics' %}" class="{% if active == 'analytics' or active == 'type_report' %}active{% endif %}"><i class="ti ti-chart-pie" aria-hidden="true"></i>System report</a>
+            <a href="{% url 'false_alarms' %}" class="{% if active == 'false_alarms' %}active{% endif %}"><i class="ti ti-alert-off" aria-hidden="true"></i>False alarms</a>
+            <a href="{% url 'manage_cameras' %}" class="{% if active == 'manage_cameras' %}active{% endif %}"><i class="ti ti-device-cctv" aria-hidden="true"></i>Cameras</a>
+            <a href="{% url 'site_settings' %}" class="{% if active == 'site_settings' %}active{% endif %}"><i class="ti ti-building-cottage" aria-hidden="true"></i>Resort settings</a>
+            <a href="{% url 'manage_accounts' %}" class="{% if active == 'manage_accounts' %}active{% endif %}"><i class="ti ti-users" aria-hidden="true"></i>Accounts</a>
+            {% endif %}
+            {% endwith %}
+        </nav>
+        <div class="who">
+            <span>{{ request.user.username }}</span><span class="role-chip">{{ user_role }}</span>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+        </div>
+    </header>
+    <main>
+        {% for message in messages %}
+            <p class="message{% if message.tags == 'error' %} error{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

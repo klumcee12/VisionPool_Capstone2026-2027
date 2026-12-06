@@ -1,18 +1,20 @@
-"""YOLO detection on the dashboard's demo camera feeds.
+"""Live detection on the cameras administrators add under Cameras.
 
-When no live camera is connected, the dashboard shows the recorded demo videos as if
-they were cameras CAM-01, CAM-02, ... Each demo camera gets one background worker,
-shared by every open dashboard tab, with two threads:
+Each enabled camera (a video file, webcam index or RTSP/HTTP stream) gets one
+background worker, shared by every open dashboard tab, with two threads:
 
-* the player decodes the video at real-time speed, draws the latest detection boxes
-  onto each frame and publishes it as a JPEG for the MJPEG stream;
-* the detector runs the trained YOLOv8 model on the newest frame, keeps the boxes
-  for the player, and records each new violation (with a screenshot) so it shows up
-  in the dashboard's alert panel and the violation log.
+* the player reads the source (video files at real-time speed, looping), draws the
+  latest detection boxes onto each frame and publishes it as a JPEG for the MJPEG stream;
+* the detector runs the trained YOLOv8 model on the newest frame through the shared
+  DetectionPipeline (per-person tracking, staff filter, two-arm wristband check) and
+  records each new violation with a screenshot.
 
-YOLO is slower than the video on a CPU, so detection runs on whichever frame is newest
-instead of every frame; the boxes trail the picture by one inference (~0.1-0.3 s).
-A worker stops itself once nobody has watched its feed for IDLE_STOP_SEC seconds.
+Outside the operating hours set under Settings the detector sleeps, no violation is
+recorded, and the feed shows a "pool closed" banner.
+
+YOLO is slower than the video on a CPU, so detection runs on whichever frame is newest;
+the boxes trail the picture by one inference (~0.1-0.3 s). A worker stops itself once
+nobody has watched its feed for IDLE_STOP_SEC seconds.
 """
 
 import threading
@@ -21,27 +23,26 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
+import numpy as np
 from django.conf import settings
 from django.db import close_old_connections, connection
 
 from detection.run_detection import (
-    CONTEXT_CLASSES,
     MODEL_PATH,
-    TRACK_CONF,
-    TRACKER_CONFIG,
     VIOLATION_LABELS,
-    ViolationTracker,
-    parse_tracked_results,
+    DetectionPipeline,
+    draw_closed_banner,
+    draw_overlays,
+    load_pose_model,
 )
 
 FRAME_WIDTH = 1280      # frames are downscaled to this width for detection and streaming
 JPEG_QUALITY = 80
 MAX_STREAM_FPS = 15     # cap on frames published per second per camera
 IDLE_STOP_SEC = 30
+RECONNECT_SEC = 5       # live sources: wait this long before reopening a lost stream
+SETTINGS_REFRESH_SEC = 15
 SCREENSHOT_DIR = Path(settings.MEDIA_ROOT) / 'demo_detections'
-
-VIOLATION_COLOR = (0, 0, 255)   # BGR red, same as run_detection.py
-CONTEXT_COLOR = (0, 200, 0)
 
 
 def _resize(frame):
@@ -52,19 +53,12 @@ def _resize(frame):
                       interpolation=cv2.INTER_AREA)
 
 
-def _draw_boxes(frame, boxes):
-    for x1, y1, x2, y2, label, conf in boxes:
-        if label in CONTEXT_CLASSES:
-            cv2.rectangle(frame, (x1, y1), (x2, y2), CONTEXT_COLOR, 1)
-            continue
-        text = f'{VIOLATION_LABELS[label]} {conf:.0%}'
-        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
-        ty = max(y1, th + 6)
-        tx = max(0, min(x1, frame.shape[1] - tw - 6))  # keep the label inside the frame
-        cv2.rectangle(frame, (x1, y1), (x2, y2), VIOLATION_COLOR, 2)
-        cv2.rectangle(frame, (tx, ty - th - 6), (tx + tw + 6, ty), VIOLATION_COLOR, -1)
-        cv2.putText(frame, text, (tx + 3, ty - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
-                    (255, 255, 255), 1, cv2.LINE_AA)
+def _placeholder(text):
+    frame = np.full((360, 640, 3), (35, 23, 15), dtype=np.uint8)
+    (tw, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_DUPLEX, 0.6, 1)
+    cv2.putText(frame, text, ((640 - tw) // 2, 185), cv2.FONT_HERSHEY_DUPLEX, 0.6,
+                (180, 180, 180), 1, cv2.LINE_AA)
+    return cv2.imencode('.jpg', frame)[1].tobytes()
 
 
 def _resolve_model_path():
@@ -72,43 +66,58 @@ def _resolve_model_path():
     return path if path.is_absolute() else Path(settings.BASE_DIR) / path
 
 
-class DemoCamera:
-    def __init__(self, index, path):
-        self.index = index
-        self.path = Path(path)
-        self.camera_id = f'CAM-{index + 1:02d}'
+class CameraWorker:
+    def __init__(self, pk, code, source, is_file):
+        self.pk = pk
+        self.camera_id = code
+        self.source = source
+        self.is_file = is_file
         self._cond = threading.Condition()
         self._generation = 0      # bumped on each start so stale threads exit
         self._running = False
+        self._retired = False     # camera edited/removed: never restart
         self._last_viewed = 0.0
         self._frame = None        # newest downscaled frame, for the detector
         self._frame_seq = 0
         self._jpeg = None         # newest annotated JPEG, for viewers
         self._jpeg_seq = 0
-        self._boxes = []          # newest detections: (x1, y1, x2, y2, label, conf)
+        self._overlays = []
+        self._closed = False      # outside operating hours
 
     def _alive(self, generation):
-        return self._running and self._generation == generation
+        return self._running and self._generation == generation and not self._retired
 
     def ensure_running(self):
         with self._cond:
             self._last_viewed = time.monotonic()
-            if self._running:
+            if self._running or self._retired:
                 return
             self._running = True
             self._generation += 1
             generation = self._generation
-            self._jpeg, self._boxes = None, []
+            self._jpeg, self._overlays = None, []
         threading.Thread(target=self._play, args=(generation,), daemon=True,
-                         name=f'demo-player-{self.camera_id}').start()
+                         name=f'camera-player-{self.camera_id}').start()
         if settings.DEMO_DETECTION:
             threading.Thread(target=self._detect, args=(generation,), daemon=True,
-                             name=f'demo-detector-{self.camera_id}').start()
+                             name=f'camera-detector-{self.camera_id}').start()
+
+    def retire(self):
+        with self._cond:
+            self._retired = True
+            self._running = False
+            self._cond.notify_all()
 
     def _stop(self, generation):
         with self._cond:
             if self._generation == generation:
                 self._running = False
+            self._cond.notify_all()
+
+    def _publish(self, jpeg):
+        with self._cond:
+            self._jpeg = jpeg
+            self._jpeg_seq += 1
             self._cond.notify_all()
 
     def mjpeg_stream(self):
@@ -127,32 +136,55 @@ class DemoCamera:
 
     # -- player thread -------------------------------------------------------
 
+    def _open(self):
+        cap = cv2.VideoCapture(self.source)
+        if not cap.isOpened():
+            cap.release()
+            return None
+        return cap
+
     def _play(self, generation):
-        cap = cv2.VideoCapture(str(self.path))
+        cap = None
         try:
-            if not cap.isOpened():
-                print(f'[demo {self.camera_id}] could not open {self.path.name}')
-                return
-            fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-            frame_interval = 1.0 / fps
             min_publish_gap = 1.0 / MAX_STREAM_FPS
             encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
-            started, frame_no, last_published = time.monotonic(), 0, 0.0
+            started, frame_no, last_published, fps = time.monotonic(), 0, 0.0, 30.0
 
             while self._alive(generation):
                 if time.monotonic() - self._last_viewed > IDLE_STOP_SEC:
                     break  # nobody is watching any more
-                ok, frame = cap.read()
-                if not ok:  # end of the recording: loop
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                if cap is None:
+                    cap = self._open()
+                    if cap is None:
+                        print(f'[camera {self.camera_id}] could not open {self.source!r}')
+                        self._publish(_placeholder(f'{self.camera_id} offline - retrying'))
+                        if self.is_file:
+                            time.sleep(RECONNECT_SEC * 2)
+                        else:
+                            time.sleep(RECONNECT_SEC)
+                        continue
+                    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
                     started, frame_no = time.monotonic(), 0
+
+                ok, frame = cap.read()
+                if not ok:
+                    if self.is_file:   # end of the recording: loop
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        started, frame_no = time.monotonic(), 0
+                    else:              # live stream dropped: reconnect
+                        cap.release()
+                        cap = None
+                        self._publish(_placeholder(f'{self.camera_id} signal lost - reconnecting'))
+                        time.sleep(RECONNECT_SEC)
                     continue
-                frame_no += 1
-                due = started + frame_no * frame_interval
+
                 now = time.monotonic()
-                if due > now:  # ahead of real time: wait for this frame's moment
-                    time.sleep(due - now)
-                    now = due
+                if self.is_file:
+                    frame_no += 1
+                    due = started + frame_no / fps
+                    if due > now:  # ahead of real time: wait for this frame's moment
+                        time.sleep(due - now)
+                        now = due
                 if now - last_published < min_publish_gap:
                     continue  # behind real time or over the fps cap: drop this frame
                 last_published = now
@@ -161,36 +193,56 @@ class DemoCamera:
                 with self._cond:
                     self._frame = frame
                     self._frame_seq += 1
-                    boxes = self._boxes
+                    overlays, closed = self._overlays, self._closed
                     self._cond.notify_all()
                 annotated = frame.copy()
-                _draw_boxes(annotated, boxes)
+                if closed:
+                    draw_closed_banner(annotated)
+                else:
+                    draw_overlays(annotated, overlays)
                 ok, buf = cv2.imencode('.jpg', annotated, encode_params)
-                if not ok:
-                    continue
-                with self._cond:
-                    self._jpeg = buf.tobytes()
-                    self._jpeg_seq += 1
-                    self._cond.notify_all()
+                if ok:
+                    self._publish(buf.tobytes())
         finally:
-            cap.release()
+            if cap is not None:
+                cap.release()
             self._stop(generation)
 
     # -- detector thread -----------------------------------------------------
+
+    def _load_settings(self):
+        from .models import SiteSettings
+        close_old_connections()
+        return SiteSettings.load()
 
     def _detect(self, generation):
         try:
             from ultralytics import YOLO
             model = YOLO(str(_resolve_model_path()))
         except Exception as exc:  # the feed still plays, just without boxes
-            print(f'[demo {self.camera_id}] detection disabled: {exc}')
+            print(f'[camera {self.camera_id}] detection disabled: {exc}')
             return
+        pose_path = settings.POSE_MODEL_PATH
+        if pose_path and not Path(pose_path).is_absolute() and (Path(settings.BASE_DIR) / pose_path).exists():
+            pose_path = str(Path(settings.BASE_DIR) / pose_path)
+        pipeline = DetectionPipeline(model, load_pose_model(pose_path))
 
-        tracker = ViolationTracker()
-        seen = 0
+        seen, site, site_loaded = 0, None, 0.0
         try:
             while True:
+                if time.monotonic() - site_loaded > SETTINGS_REFRESH_SEC:
+                    try:
+                        site = self._load_settings()
+                        pipeline.configure(site.ignore_staff, site.staff_uniform_color, site.confidence_threshold)
+                    except Exception as exc:
+                        print(f'[camera {self.camera_id}] could not read settings: {exc}')
+                    site_loaded = time.monotonic()
+                closed = site is not None and not site.is_open()
+
                 with self._cond:
+                    self._closed = closed
+                    if closed:
+                        self._overlays = []
                     self._cond.wait_for(
                         lambda: self._frame_seq != seen or not self._alive(generation), timeout=1)
                     if not self._alive(generation):
@@ -198,25 +250,20 @@ class DemoCamera:
                     if self._frame_seq == seen:
                         continue
                     seen, frame = self._frame_seq, self._frame
+                if closed:
+                    time.sleep(1)   # no detection while the pool is closed
+                    continue
 
                 # Each camera has its own model, so persist=True keeps that camera's tracks.
-                result = model.track(frame, conf=TRACK_CONF, persist=True,
-                                     tracker=TRACKER_CONFIG, verbose=False)[0]
-                people, violations = parse_tracked_results(model, result)
-                boxes = [(*box, CONTEXT_CLASSES[0], 1.0) for _, box in people]
-                boxes += [(*box, label, conf) for label, conf, box, _ in violations]
-                # One incident per person per violation type, as in run_detection.py.
-                flags = [(label, conf) for label, conf, _, _
-                         in tracker.update(time.monotonic(), people, violations)]
-
+                overlays, flags = pipeline.process(frame, time.monotonic())
                 with self._cond:
-                    self._boxes = boxes
+                    self._overlays = overlays
                 if flags and settings.DEMO_RECORD_VIOLATIONS:
-                    self._record(frame, boxes, flags)
+                    self._record(frame, overlays, flags)
         finally:
             connection.close()
 
-    def _record(self, frame, boxes, flags):
+    def _record(self, frame, overlays, flags):
         from .models import ViolationIncident
 
         # This thread outlives requests, so drop a connection the database closed (restart,
@@ -224,7 +271,7 @@ class DemoCamera:
         close_old_connections()
 
         annotated = frame.copy()
-        _draw_boxes(annotated, boxes)
+        draw_overlays(annotated, overlays)
         SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
         for label, conf in flags:
             stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
@@ -236,18 +283,30 @@ class DemoCamera:
                 screenshot_path=str(shot),
                 camera_id=self.camera_id,
             )
-            print(f'[demo {self.camera_id}] FLAGGED {VIOLATION_LABELS[label]} '
+            print(f'[camera {self.camera_id}] FLAGGED {VIOLATION_LABELS[label]} '
                   f'conf={conf:.0%} db_id={incident.id}')
 
 
-_cameras = {}
-_cameras_lock = threading.Lock()
+_workers = {}
+_workers_lock = threading.Lock()
 
 
-def get_camera(index):
-    """Return the shared DemoCamera for settings.DEMO_VIDEOS[index]."""
-    with _cameras_lock:
-        camera = _cameras.get(index)
-        if camera is None:
-            camera = _cameras[index] = DemoCamera(index, settings.DEMO_VIDEOS[index])
-        return camera
+def get_worker(camera):
+    """Return the shared worker for a Camera row, replacing it if the camera was edited."""
+    with _workers_lock:
+        worker = _workers.get(camera.pk)
+        if worker is not None and (worker.source, worker.camera_id) != (camera.parsed_source, camera.code):
+            worker.retire()
+            worker = None
+        if worker is None:
+            worker = _workers[camera.pk] = CameraWorker(
+                camera.pk, camera.code, camera.parsed_source, camera.is_file)
+        return worker
+
+
+def stop_worker(pk):
+    """Stop a camera's worker (camera removed or disabled)."""
+    with _workers_lock:
+        worker = _workers.pop(pk, None)
+    if worker is not None:
+        worker.retire()

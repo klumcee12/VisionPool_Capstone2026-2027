@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 demo.mp4
 demo2.mp4
+resort_media/
+yolov8n-pose.pt
+screenshots/
+passwords.txt
+db.sqlite3
+demo3.mp4

@@ -24,18 +24,19 @@ try:
 except ValueError:
     CAMERA_SOURCE = CAMERA_SOURCE_RAW
 
-# Recorded demo videos shown on the dashboard when no live camera feed is available.
-# Set DEMO_VIDEOS to a comma-separated list of paths (relative to the project folder or
-# absolute); by default every demo*.mp4 in the project folder is used, one tile per video.
+# Cameras are managed on the Cameras page (admin). On the very first run, CAMERA_SOURCE and
+# DEMO_VIDEOS are imported as the starting cameras; after that these two settings are unused.
+# DEMO_VIDEOS: comma-separated paths (relative to the project folder or absolute); by
+# default every demo*.mp4 in the project folder.
 _demo_videos_raw = os.environ.get('DEMO_VIDEOS', '').strip()
 if _demo_videos_raw:
     DEMO_VIDEOS = [BASE_DIR / p.strip() for p in _demo_videos_raw.split(',') if p.strip()]
 else:
     DEMO_VIDEOS = sorted(BASE_DIR.glob('demo*.mp4'))
 
-# Run the trained YOLO model on the demo feeds and draw its boxes (0 = plain video).
+# Run the trained YOLO model on the camera feeds and draw its boxes (0 = plain video).
 DEMO_DETECTION = os.environ.get('DEMO_DETECTION', '1') == '1'
-# Save demo detections as violation incidents so they appear in the alerts and the log.
+# Save camera detections as violation incidents so they appear in the alerts and the log.
 DEMO_RECORD_VIOLATIONS = os.environ.get('DEMO_RECORD_VIOLATIONS', '1') == '1'
 
 # DEBUG is off unless DJANGO_DEBUG=1 is set (the local .env sets it for development).
@@ -102,6 +103,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'dashboard.context_processors.visionpool',
             ],
         },
     },
@@ -164,6 +166,16 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/screenshots/'
 MEDIA_ROOT = BASE_DIR / 'screenshots'
+
+# Resort logo and showcase photos uploaded by administrators. Unlike the screenshots these
+# are public: the sign-in page shows them to anyone.
+RESORT_MEDIA_URL = '/resort-media/'
+RESORT_MEDIA_ROOT = BASE_DIR / 'resort_media'
+
+# Pose model used to find each arm for the two-arm wristband check. Ultralytics downloads
+# the default file once on first use (internet needed). Empty = old behaviour: every
+# missing_wristband box is recorded directly.
+POSE_MODEL_PATH = os.environ.get('POSE_MODEL_PATH', 'yolov8n-pose.pt')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

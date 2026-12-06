@@ -3,39 +3,395 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in · VisionPool</title>
+    <title>{{ site.resort_name }}{% if site.tagline %} · {{ site.tagline }}{% endif %}</title>
+    {% if site.logo %}<link rel="icon" href="{{ site.logo.url }}">{% endif %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
     <style>
+        :root{
+            --sky-50:#f0f9ff;--sky-100:#e0f2fe;--sky-200:#bae6fd;--sky-500:#0ea5e9;--sky-600:#0284c7;--sky-700:#0369a1;--sky-900:#0c4a6e;--sky-950:#082f49;
+            --ink:#0f172a;--ink-2:#334155;--muted:#64748b;--line:#e2e8f0;--bg:#f5f9fc;
+            --wrap:1180px;
+        }
         *{box-sizing:border-box}
-        body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f1f5f9;color:#0f172a;font-family:Inter,"Segoe UI",sans-serif}
-        .card{width:min(100%,410px);padding:36px;background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 18px 50px #0f172a12}
-        .brand{font-size:22px;font-weight:700;color:#0284c7}
-        .subtitle{margin:8px 0 28px;color:#64748b;font-size:14px}
-        label{display:block;margin:16px 0 6px;font-size:13px;font-weight:600}
-        input{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
-        input:focus{outline:2px solid #38bdf8;border-color:#0284c7}
-        button{width:100%;margin-top:22px;padding:12px;border:0;border-radius:9px;background:#0284c7;color:white;font:inherit;font-weight:600;cursor:pointer}
-        button:hover{background:#0369a1}
-        .errorlist,.nonfield{margin:8px 0 0;padding:0;color:#b91c1c;font-size:13px;list-style:none}
-        .helptext{display:block;margin-top:5px;color:#64748b;font-size:12px}
+        html{scroll-behavior:smooth;scroll-padding-top:76px}
+        body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",sans-serif;line-height:1.5}
+        a{color:inherit}
+        .wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .15s,transform .15s}
+        .btn:hover{transform:translateY(-1px)}
+        .btn-primary{background:var(--sky-600);color:#fff}
+        .btn-primary:hover{background:var(--sky-700)}
+        .btn-light{background:#ffffffe6;color:var(--ink)}
+        .btn-light:hover{background:#fff}
+        .btn-ghost{background:transparent;color:#fff;border:1.5px solid #ffffffb3}
+        .btn-ghost:hover{background:#ffffff1a}
+
+        /* ---------- top navigation ---------- */
+        .nav{position:fixed;inset:0 0 auto 0;z-index:20;transition:background .25s,box-shadow .25s}
+        .nav.solid{background:#ffffffeb;backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line)}
+        .nav .wrap{display:flex;align-items:center;gap:24px;height:68px}
+        .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:700;font-size:17px;margin-right:auto}
+        .nav.solid .brand{color:var(--ink)}
+        .brand img{width:40px;height:40px;object-fit:contain;border-radius:10px;background:#fff;padding:3px}
+        .brand .mark{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:#ffffff2e;font-size:22px}
+        .nav.solid .brand .mark{background:var(--sky-100);color:var(--sky-600)}
+        .nav-links{display:flex;gap:4px}
+        .nav-links a{padding:8px 12px;border-radius:8px;color:#ffffffe6;text-decoration:none;font-size:14px;font-weight:500}
+        .nav-links a:hover{background:#ffffff1f}
+        .nav.solid .nav-links a{color:var(--ink-2)}
+        .nav.solid .nav-links a:hover{background:var(--sky-50)}
+        .nav .btn{padding:9px 16px;font-size:14px}
+        .nav:not(.solid) .btn-signin{background:#fff;color:var(--sky-700)}
+        .nav .btn .short{display:none}
+
+        /* ---------- hero ---------- */
+        .hero{position:relative;min-height:clamp(540px,82vh,780px);display:flex;align-items:center;overflow:hidden;color:#fff;
+              background:radial-gradient(1200px 500px at 80% 110%,#38bdf8 0%,transparent 60%),linear-gradient(135deg,var(--sky-950),var(--sky-700) 60%,var(--sky-500))}
+        .hero .slide{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.04);transition:opacity 1.2s ease,transform 7s ease}
+        .hero .slide.on{opacity:1;transform:scale(1)}
+        .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#082f49d9 0%,#082f4999 45%,#082f4926 100%),linear-gradient(0deg,#082f4999,transparent 40%)}
+        .hero-inner{position:relative;z-index:1;width:100%;padding-top:68px;padding-bottom:110px}
+        .pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+        .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:30px;background:#ffffff26;backdrop-filter:blur(6px);font-size:13px;font-weight:600;border:1px solid #ffffff33}
+        .pill .dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 3px #ffffff33}
+        .dot.open{background:#4ade80}.dot.closed{background:#f87171}
+        .hero h1{margin:0;max-width:720px;font-size:clamp(36px,6vw,64px);line-height:1.05;font-weight:800;letter-spacing:-.025em}
+        .hero .tagline{margin:16px 0 0;max-width:560px;font-size:clamp(16px,2vw,20px);color:#e0f2fe}
+        .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+        .slide-ui{position:absolute;z-index:2;right:24px;bottom:96px;display:flex;align-items:center;gap:12px}
+        .slide-caption{font-size:13px;color:#e0f2fe;text-shadow:0 1px 4px #0008}
+        .dots{display:flex;gap:6px}
+        .dots button{width:9px;height:9px;padding:0;border:0;border-radius:50%;background:#ffffff73;cursor:pointer;transition:width .2s}
+        .dots button.on{width:24px;border-radius:5px;background:#fff}
+
+        /* ---------- quick info strip ---------- */
+        .info{position:relative;z-index:3;margin-top:-64px}
+        .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px #0c4a6e1f;overflow:hidden}
+        .info-item{display:flex;gap:14px;padding:22px;border-right:1px solid var(--line)}
+        .info-item:last-child{border-right:0}
+        .info-item > i{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--sky-100);color:var(--sky-600);font-size:22px}
+        .info-item small{display:block;margin-bottom:2px;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+        .info-item b{display:block;font-size:15px;font-weight:600}
+        .info-item span{display:block;margin-top:2px;color:var(--muted);font-size:13px}
+        .info-item a.link{display:inline-flex;align-items:center;gap:4px;margin-top:6px;color:var(--sky-700);font-size:13px;font-weight:600;text-decoration:none}
+        .info-item a.link:hover{text-decoration:underline}
+        .status-open{color:#15803d}.status-closed{color:#b91c1c}
+        .avail-open{color:#15803d}.avail-limited{color:#a16207}.avail-full{color:#b91c1c}.avail-maintenance{color:#475569}
+
+        /* ---------- sections ---------- */
+        section.block{padding:72px 0 0}
+        .eyebrow{color:var(--sky-600);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+        h2.title{margin:6px 0 0;font-size:clamp(26px,3.4vw,36px);letter-spacing:-.02em;line-height:1.15}
+        .about{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center}
+        .about p{margin:18px 0 0;color:var(--ink-2);font-size:16px;line-height:1.75;white-space:pre-line}
+        .about-photo{border-radius:18px;overflow:hidden;aspect-ratio:4/3;background:var(--sky-100);box-shadow:0 20px 40px #0c4a6e1a}
+        .about-photo img{width:100%;height:100%;object-fit:cover;display:block}
+        .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+        .section-head span{color:var(--muted);font-size:14px}
+        .gallery{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:190px;gap:12px}
+        .gallery button{position:relative;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--sky-100);cursor:zoom-in}
+        .gallery button:first-child{grid-column:span 2;grid-row:span 2}
+        .gallery img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s}
+        .gallery button:hover img{transform:scale(1.05)}
+        .gallery button:focus-visible{outline:3px solid var(--sky-500);outline-offset:2px}
+        .gallery .cap{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;background:linear-gradient(transparent,#082f49cc);color:#fff;font-size:13px;text-align:left}
+
+        /* ---------- footer ---------- */
+        footer{margin-top:80px;background:var(--sky-950);color:#bae6fd}
+        footer .wrap{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:32px;padding-top:44px;padding-bottom:28px}
+        footer h3{margin:0 0 10px;color:#fff;font-size:15px}
+        footer p{margin:0 0 6px;font-size:14px}
+        footer a{color:#e0f2fe}
+        .foot-brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:17px;margin-bottom:10px}
+        .foot-brand img{width:36px;height:36px;object-fit:contain;border-radius:8px;background:#fff;padding:3px}
+        .foot-bottom{border-top:1px solid #ffffff1a;padding:16px 0;font-size:12px;color:#7dd3fc}
+        .foot-bottom .wrap{display:flex;justify-content:space-between;gap:12px;padding-top:0;padding-bottom:0;grid-template-columns:none}
+        .foot-staff{background:none;border:0;padding:0;color:#e0f2fe;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+
+        /* ---------- sign-in dialog ---------- */
+        dialog.signin{width:min(420px,calc(100vw - 32px));padding:0;border:0;border-radius:20px;box-shadow:0 30px 80px #0f172a59}
+        dialog.signin::backdrop{background:#082f49b3;backdrop-filter:blur(3px)}
+        .signin-head{position:relative;padding:28px 28px 0;text-align:center}
+        .signin-head img,.signin-head .mark{width:56px;height:56px;margin:0 auto 12px;border-radius:14px;object-fit:contain;display:grid;place-items:center;background:var(--sky-100);color:var(--sky-600);font-size:28px}
+        .signin-head h2{margin:0;font-size:22px}
+        .signin-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+        .close{position:absolute;top:14px;right:14px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:#f1f5f9;color:var(--ink-2);font-size:18px;cursor:pointer}
+        .close:hover{background:#e2e8f0}
+        .signin form{padding:20px 28px 28px}
+        .signin label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600}
+        .signin input{width:100%;padding:12px 13px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:15px}
+        .signin input:focus{outline:3px solid var(--sky-200);border-color:var(--sky-600)}
+        .pw{position:relative}
+        .pw input{padding-right:44px}
+        .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+        .signin .btn{width:100%;margin-top:22px}
+        .errorlist,.nonfield{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:13px;list-style:none}
+        .errorlist li,.nonfield li{list-style:none}
+        .signin-note{margin:16px 0 0;text-align:center;color:var(--muted);font-size:12px}
+
+        /* ---------- photo viewer ---------- */
+        dialog.viewer{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#020617f2;color:#fff}
+        dialog.viewer[open]{display:flex;align-items:center;justify-content:center}
+        .viewer img{max-width:min(1200px,92vw);max-height:80vh;border-radius:10px;box-shadow:0 20px 60px #0008}
+        .viewer figure{margin:0;text-align:center}
+        .viewer figcaption{margin-top:12px;font-size:14px;color:#cbd5e1}
+        .viewer .vbtn{position:absolute;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:#ffffff1f;color:#fff;font-size:24px;cursor:pointer}
+        .viewer .vbtn:hover{background:#ffffff38}
+        .viewer .prev{left:20px;top:50%;transform:translateY(-50%)}
+        .viewer .next{right:20px;top:50%;transform:translateY(-50%)}
+        .viewer .vclose{top:20px;right:20px}
+
+        @media(max-width:900px){
+            .nav-links{display:none}
+            .about{grid-template-columns:1fr;gap:28px}
+            .gallery{grid-template-columns:repeat(2,1fr);grid-auto-rows:160px}
+            .info-item{border-right:0;border-bottom:1px solid var(--line)}
+            .info-item:last-child{border-bottom:0}
+            footer .wrap{grid-template-columns:1fr}
+            .slide-ui{bottom:84px;right:16px}
+            .slide-caption{display:none}
+        }
+        @media(max-width:520px){
+            .wrap{padding:0 16px}
+            .nav .btn .long{display:none}
+            .nav .btn .short{display:inline}
+            .hero-inner{padding-bottom:96px}
+            .hero-actions .btn{flex:1}
+        }
+        @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
     </style>
 </head>
 <body>
-    <main class="card">
-        <div class="brand">VisionPool</div>
-        <p class="subtitle">Sign in to the pool safety monitoring system.</p>
+    <header class="nav" id="nav">
+        <div class="wrap">
+            <a class="brand" href="#top">
+                {% if site.logo %}<img src="{{ site.logo.url }}" alt="">{% else %}<span class="mark"><i class="ti ti-swimming" aria-hidden="true"></i></span>{% endif %}
+                {{ site.resort_name }}
+            </a>
+            <nav class="nav-links" aria-label="Page sections">
+                {% if site.about %}<a href="#about">About</a>{% endif %}
+                {% if photos %}<a href="#photos">Photos</a>{% endif %}
+                <a href="#visit">Visit</a>
+            </nav>
+            <button class="btn btn-primary btn-signin" type="button" data-open-signin><i class="ti ti-lock" aria-hidden="true"></i><span class="long">Staff sign in</span><span class="short">Sign in</span></button>
+        </div>
+    </header>
+
+    <main id="top">
+        <section class="hero" aria-label="{{ site.resort_name }}">
+            {% for photo in photos %}<div class="slide{% if forloop.first %} on{% endif %}" style="background-image:url('{{ photo.image.url }}')" data-caption="{{ photo.caption }}" role="img" aria-label="{{ photo.caption|default:'Resort photo' }}"></div>{% endfor %}
+            <div class="wrap hero-inner">
+                <div class="pills">
+                    <span class="pill"><span class="dot {% if open_now %}open{% else %}closed{% endif %}"></span>{% if open_now %}Open now{% else %}Closed now{% endif %} · {{ site.hours_label }}</span>
+                    <span class="pill"><i class="ti ti-calendar-check" aria-hidden="true"></i>{{ site.get_availability_status_display }}</span>
+                </div>
+                <h1>{{ site.resort_name }}</h1>
+                {% if site.tagline %}<p class="tagline">{{ site.tagline }}</p>{% endif %}
+                <div class="hero-actions">
+                    {% if photos %}<a class="btn btn-light" href="#photos"><i class="ti ti-photo" aria-hidden="true"></i>See photos</a>{% endif %}
+                    <a class="btn btn-ghost" href="#visit"><i class="ti ti-map-pin" aria-hidden="true"></i>Plan your visit</a>
+                </div>
+            </div>
+            {% if photos|length > 1 %}
+            <div class="slide-ui">
+                <span class="slide-caption" id="slideCaption">{{ photos.0.caption }}</span>
+                <div class="dots">{% for photo in photos %}<button type="button" aria-label="Show photo {{ forloop.counter }}"{% if forloop.first %} class="on"{% endif %}></button>{% endfor %}</div>
+            </div>
+            {% endif %}
+        </section>
+
+        <div class="wrap info" id="visit">
+            <div class="info-grid">
+                <div class="info-item">
+                    <i class="ti ti-clock" aria-hidden="true"></i>
+                    <div><small>Pool hours</small><b>{{ site.hours_label }}</b><span>{{ site.open_days_label }} · <span class="{% if open_now %}status-open{% else %}status-closed{% endif %}" style="display:inline;margin:0">{% if open_now %}Open now{% else %}Closed now{% endif %}</span></span></div>
+                </div>
+                {% if site.address %}
+                <div class="info-item">
+                    <i class="ti ti-map-pin" aria-hidden="true"></i>
+                    <div><small>Location</small><b>{{ site.address }}</b><a class="link" href="https://www.google.com/maps/search/?api=1&amp;query={{ site.address|urlencode }}" target="_blank" rel="noopener">Get directions <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a></div>
+                </div>
+                {% endif %}
+                <div class="info-item">
+                    <i class="ti ti-calendar-event" aria-hidden="true"></i>
+                    <div><small>Availability</small><b class="avail-{{ site.availability_status }}">{{ site.get_availability_status_display }}</b>{% if site.availability_note %}<span>{{ site.availability_note }}</span>{% endif %}</div>
+                </div>
+                {% if site.contact_phone or site.contact_email %}
+                <div class="info-item">
+                    <i class="ti ti-phone" aria-hidden="true"></i>
+                    <div><small>Contact us</small>
+                        {% if site.contact_phone %}<b><a href="tel:{{ site.contact_phone }}" style="text-decoration:none">{{ site.contact_phone }}</a></b>{% endif %}
+                        {% if site.contact_email %}<a class="link" href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a>{% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if site.about %}
+        <section class="block" id="about">
+            <div class="wrap about">
+                <div>
+                    <div class="eyebrow">About the resort</div>
+                    <h2 class="title">Welcome to {{ site.resort_name }}</h2>
+                    <p>{{ site.about }}</p>
+                </div>
+                {% if photos %}
+                <div class="about-photo">{% with feature=photos|slice:"1:2" %}{% if feature %}<img src="{{ feature.0.image.url }}" alt="{{ feature.0.caption|default:'Resort photo' }}">{% else %}<img src="{{ photos.0.image.url }}" alt="{{ photos.0.caption|default:'Resort photo' }}">{% endif %}{% endwith %}</div>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if photos %}
+        <section class="block" id="photos">
+            <div class="wrap">
+                <div class="section-head">
+                    <div><div class="eyebrow">Gallery</div><h2 class="title">Take a look around</h2></div>
+                    <span>{{ photos|length }} photo{{ photos|length|pluralize }}</span>
+                </div>
+                <div class="gallery">
+                    {% for photo in photos %}
+                    <button type="button" data-index="{{ forloop.counter0 }}" data-full="{{ photo.image.url }}" data-caption="{{ photo.caption }}" aria-label="Open photo{% if photo.caption %}: {{ photo.caption }}{% endif %}">
+                        <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:'Resort photo' }}" loading="lazy">
+                        {% if photo.caption %}<span class="cap">{{ photo.caption }}</span>{% endif %}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    <footer>
+        <div class="wrap">
+            <div>
+                <div class="foot-brand">{% if site.logo %}<img src="{{ site.logo.url }}" alt="">{% endif %}{{ site.resort_name }}</div>
+                {% if site.tagline %}<p>{{ site.tagline }}</p>{% endif %}
+                {% if site.address %}<p><i class="ti ti-map-pin" aria-hidden="true"></i> {{ site.address }}</p>{% endif %}
+            </div>
+            <div>
+                <h3>Pool hours</h3>
+                <p>{{ site.hours_label }}</p>
+                <p>{{ site.open_days_label }}</p>
+            </div>
+            <div>
+                <h3>Contact</h3>
+                {% if site.contact_phone %}<p><a href="tel:{{ site.contact_phone }}">{{ site.contact_phone }}</a></p>{% endif %}
+                {% if site.contact_email %}<p><a href="mailto:{{ site.contact_email }}">{{ site.contact_email }}</a></p>{% endif %}
+                {% if not site.contact_phone and not site.contact_email %}<p>Ask at the front desk.</p>{% endif %}
+            </div>
+        </div>
+        <div class="foot-bottom">
+            <div class="wrap">
+                <span>Pool safety monitored by VisionPool</span>
+                <button class="foot-staff" type="button" data-open-signin>Staff sign in</button>
+            </div>
+        </div>
+    </footer>
+
+    <dialog class="signin" id="signinDialog" aria-labelledby="signinTitle">
+        <div class="signin-head">
+            <button class="close" type="button" id="signinClose" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
+            {% if site.logo %}<img src="{{ site.logo.url }}" alt="">{% else %}<span class="mark"><i class="ti ti-shield-lock" aria-hidden="true"></i></span>{% endif %}
+            <h2 id="signinTitle">Staff sign in</h2>
+            <p>For resort staff and pool administrators.</p>
+        </div>
         <form method="post">
             {% csrf_token %}
-            {% if form.non_field_errors %}<ul class="nonfield">{{ form.non_field_errors }}</ul>{% endif %}
+            {% if form.non_field_errors %}<ul class="nonfield">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
             <label for="{{ form.username.id_for_label }}">Username</label>
             {{ form.username }}
             {{ form.username.errors }}
             <label for="{{ form.password.id_for_label }}">Password</label>
-            {{ form.password }}
+            <div class="pw">
+                {{ form.password }}
+                <button type="button" id="pwToggle" aria-label="Show password"><i class="ti ti-eye" aria-hidden="true"></i></button>
+            </div>
             {{ form.password.errors }}
-            <button type="submit">Sign in</button>
+            <button class="btn btn-primary" type="submit">Sign in</button>
+            <p class="signin-note">Guests don't need an account. Forgot your password? Ask a pool administrator.</p>
         </form>
-    </main>
+    </dialog>
+
+    {% if photos %}
+    <dialog class="viewer" id="viewer" aria-label="Photo viewer">
+        <figure><img id="viewerImg" alt=""><figcaption id="viewerCap"></figcaption></figure>
+        <button class="vbtn prev" type="button" id="viewerPrev" aria-label="Previous photo"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+        <button class="vbtn next" type="button" id="viewerNext" aria-label="Next photo"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+        <button class="vbtn vclose" type="button" id="viewerClose" aria-label="Close"><i class="ti ti-x" aria-hidden="true"></i></button>
+    </dialog>
+    {% endif %}
+
+    <script>
+        (function () {
+            // Navigation turns solid once the page scrolls past the top of the banner.
+            const nav = document.getElementById('nav');
+            const onScroll = () => nav.classList.toggle('solid', window.scrollY > 40);
+            window.addEventListener('scroll', onScroll, {passive: true});
+            onScroll();
+
+            // Sign-in window
+            const signin = document.getElementById('signinDialog');
+            const openSignin = () => { signin.showModal(); document.getElementById('{{ form.username.id_for_label }}').focus(); };
+            document.querySelectorAll('[data-open-signin]').forEach(b => b.addEventListener('click', openSignin));
+            document.getElementById('signinClose').addEventListener('click', () => signin.close());
+            signin.addEventListener('click', e => { if (e.target === signin) signin.close(); });
+            const pw = document.getElementById('{{ form.password.id_for_label }}');
+            const pwToggle = document.getElementById('pwToggle');
+            pwToggle.addEventListener('click', () => {
+                const show = pw.type === 'password';
+                pw.type = show ? 'text' : 'password';
+                pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                pwToggle.firstElementChild.className = 'ti ' + (show ? 'ti-eye-off' : 'ti-eye');
+            });
+            {% if show_signin %}openSignin();{% endif %}
+
+            // Banner slideshow
+            const slides = Array.from(document.querySelectorAll('.hero .slide'));
+            const dots = Array.from(document.querySelectorAll('.dots button'));
+            const caption = document.getElementById('slideCaption');
+            let current = 0, timer = null;
+            function show(i) {
+                slides[current].classList.remove('on'); dots[current] && dots[current].classList.remove('on');
+                current = i;
+                slides[current].classList.add('on'); dots[current] && dots[current].classList.add('on');
+                if (caption) caption.textContent = slides[current].dataset.caption;
+            }
+            function start() {
+                if (slides.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+                    timer = setInterval(() => show((current + 1) % slides.length), 6000);
+            }
+            dots.forEach((d, i) => d.addEventListener('click', () => { clearInterval(timer); show(i); start(); }));
+            start();
+
+            // Photo viewer with previous / next and arrow keys
+            const viewer = document.getElementById('viewer');
+            if (!viewer) return;
+            const items = Array.from(document.querySelectorAll('.gallery button'));
+            const img = document.getElementById('viewerImg'), cap = document.getElementById('viewerCap');
+            let at = 0;
+            function view(i) {
+                at = (i + items.length) % items.length;
+                img.src = items[at].dataset.full;
+                img.alt = items[at].dataset.caption || 'Resort photo';
+                cap.textContent = items[at].dataset.caption || `Photo ${at + 1} of ${items.length}`;
+            }
+            items.forEach((b, i) => b.addEventListener('click', () => { view(i); viewer.showModal(); }));
+            document.getElementById('viewerPrev').addEventListener('click', () => view(at - 1));
+            document.getElementById('viewerNext').addEventListener('click', () => view(at + 1));
+            document.getElementById('viewerClose').addEventListener('click', () => viewer.close());
+            viewer.addEventListener('click', e => { if (e.target === viewer) viewer.close(); });
+            viewer.addEventListener('keydown', e => {
+                if (e.key === 'ArrowLeft') view(at - 1);
+                if (e.key === 'ArrowRight') view(at + 1);
+            });
+            const multi = items.length > 1;
+            document.getElementById('viewerPrev').hidden = !multi;
+            document.getElementById('viewerNext').hidden = !multi;
+        })();
+    </script>
 </body>
 </html>
